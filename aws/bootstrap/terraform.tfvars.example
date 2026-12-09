@@ -1,2 +1,6 @@
 region            = "us-east-1"
 state_bucket_name = "encorto-tfstate-REEMPLAZA"
+name              = "encorto-test"
+state_prefix      = "encorto/test"
+github_repository = "JustCarlos30/ya-cayo"
+operator_arns     = ["arn:aws:iam::123456789012:user/REEMPLAZA"]

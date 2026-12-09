@@ -5,6 +5,7 @@ on:
       - 'infra/**'
       - 'scripts/aws/**'
       - 'scripts/setup-terraform.sh'
+      - '.github/workflows/release.yml'
       - '.terraform-version'
       - '.github/workflows/infra.yml'
       - 'docs/aws.md'

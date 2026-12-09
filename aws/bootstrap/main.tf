@@ -8,21 +8,13 @@ terraform {
   }
 }
 
+data "aws_caller_identity" "current" {}
+
 provider "aws" {
   region = var.region
   default_tags {
     tags = { Project = "en-corto", Stack = "bootstrap" }
   }
-}
-
-variable "region" {
-  type    = string
-  default = "us-east-1"
-}
-
-variable "state_bucket_name" {
-  type        = string
-  description = "Nombre globalmente único del bucket de estado."
 }
 
 # Estado de Terraform: versionado, cifrado y nunca público. El bloqueo usa
@@ -63,8 +55,4 @@ resource "aws_s3_bucket_ownership_controls" "state" {
   rule {
     object_ownership = "BucketOwnerEnforced"
   }
-}
-
-output "state_bucket" {
-  value = aws_s3_bucket.state.bucket
 }

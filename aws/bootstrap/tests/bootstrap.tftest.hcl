@@ -1,0 +1,87 @@
+mock_provider "aws" {
+  mock_data "aws_caller_identity" {
+    defaults = { account_id = "123456789012" }
+  }
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
+  }
+}
+
+variables {
+  state_bucket_name = "encorto-tfstate-test"
+  github_repository = "JustCarlos30/ya-cayo"
+  operator_arns     = ["arn:aws:iam::123456789012:user/operador"]
+}
+
+run "one_github_environment_per_role" {
+  command = plan
+  assert {
+    condition = alltrue([
+      for key, environment in { images = "release-images", runtime = "release-runtime" } :
+      anytrue([
+        for c in data.aws_iam_policy_document.github_trust[key].statement[0].condition :
+        c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1 && contains(c.values, "repo:JustCarlos30/ya-cayo:environment:${environment}")
+      ])
+    ])
+    error_message = "Cada rol de GitHub solo se asume desde su propio environment de este repositorio."
+  }
+  assert {
+    condition     = alltrue([for role in aws_iam_role.github : role.max_session_duration == 3600])
+    error_message = "Las sesiones de CI duran como máximo una hora."
+  }
+}
+
+run "no_cross_permissions" {
+  command = plan
+  assert {
+    condition     = !anytrue([for s in data.aws_iam_policy_document.images.statement : anytrue([for a in s.actions : startswith(a, "ecs:") || startswith(a, "s3:") || startswith(a, "iam:")])])
+    error_message = "El rol de imágenes no despliega ni toca estado o IAM."
+  }
+  assert {
+    condition     = !anytrue([for s in data.aws_iam_policy_document.runtime.statement : anytrue([for a in s.actions : contains(["ecr:PutImage", "ecr:InitiateLayerUpload"], a)])])
+    error_message = "El rol de runtime no publica imágenes."
+  }
+}
+
+run "nobody_reads_secret_values" {
+  command = plan
+  assert {
+    condition = !anytrue(flatten([
+      for doc in [data.aws_iam_policy_document.images, data.aws_iam_policy_document.runtime, data.aws_iam_policy_document.secrets_writer] :
+      [for s in doc.statement : contains(s.actions, "secretsmanager:GetSecretValue")]
+    ]))
+    error_message = "Ni CI ni el operador de secretos pueden leer valores."
+  }
+  assert {
+    condition     = anytrue([for s in data.aws_iam_policy_document.infra_admin.statement : s.effect == "Deny" && contains(s.actions, "secretsmanager:GetSecretValue")])
+    error_message = "El operador de infra tiene denegado leer secretos."
+  }
+}
+
+run "operators_need_mfa" {
+  command = plan
+  variables {
+    operator_arns = [
+      "arn:aws:iam::123456789012:user/operador",
+      "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Admin_0123456789abcdef",
+    ]
+  }
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.operator_trust.statement :
+      anytrue([for c in s.condition : c.variable == "aws:MultiFactorAuthPresent" && contains(c.values, "true")])
+      if s.sid == "IamUsersWithMfa"
+    ]) && length(data.aws_iam_policy_document.operator_trust.statement) == 2
+    error_message = "Los usuarios IAM exigen MFA; las sesiones SSO entran por su propia sentencia."
+  }
+  assert {
+    condition     = !contains(local.mfa_operators, "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Admin_0123456789abcdef")
+    error_message = "Un rol de SSO no se mezcla con los usuarios que requieren MFA."
+  }
+}
+
+run "reject_empty_operators" {
+  command = plan
+  variables { operator_arns = [] }
+  expect_failures = [var.operator_arns]
+}

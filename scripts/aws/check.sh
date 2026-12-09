@@ -8,7 +8,7 @@ for stack in bootstrap foundation atlas runtime; do
   "$terraform_bin" -chdir="infra/aws/${stack}" init -backend=false -input=false -lockfile=readonly
   "$terraform_bin" -chdir="infra/aws/${stack}" validate -no-color
 done
-for stack in foundation atlas runtime; do
+for stack in bootstrap foundation atlas runtime; do
   "$terraform_bin" -chdir="infra/aws/${stack}" test -no-color
 done
 bash -n scripts/setup-terraform.sh scripts/aws/*.sh
