@@ -26,7 +26,7 @@ locals {
     PAYMENT_RECEIVER_BANK_CODE            = var.payments.receiver_bank_code
     PAYMENT_RECEIVER_BANK_NAME            = var.payments.receiver_bank_name
     CEP_BANK_NAMES                        = jsonencode(var.payments.bank_names)
-    }, var.llm == null ? {} : { LLM_MODEL = var.llm.model, LLM_AUDIO_MODEL = var.llm.audio_model }, var.template_test == null ? {} : {
+    }, var.llm == null ? {} : { LLM_MODEL = var.llm.model }, var.template_test == null ? {} : {
     KAPSO_TEMPLATE_LANGUAGE               = var.template_test.language
     KAPSO_TEMPLATE_RECORDATORIO           = var.template_test.recordatorio
     KAPSO_TEMPLATE_CONFIRMACION           = var.template_test.confirmacion
