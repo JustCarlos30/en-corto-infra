@@ -7,7 +7,7 @@ output "secret_arns" {
 }
 
 output "public_origin" {
-  value = "https://${var.domain_name}"
+  value = local.use_domain ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.api[0].domain_name}"
 }
 
 output "runtime_config" {

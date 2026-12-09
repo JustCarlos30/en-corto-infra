@@ -1,4 +1,4 @@
-# Roles para personas: se asumen con MFA (o desde SSO), duran una hora y cada uno cubre una
+# Roles para personas: se asumen con MFA o desde una sesión federada, duran una hora y cada uno cubre una
 # sola tarea. Nadie, ni humano ni CI, puede leer el valor de un secreto: solo
 # los roles de ejecución de ECS lo hacen al arrancar cada tarea.
 locals {
@@ -8,11 +8,12 @@ locals {
   }
 }
 
-# Usuarios IAM: solo con MFA. Roles de IAM Identity Center (SSO): el MFA lo
-# exige SSO al iniciar sesión y esas sesiones no traen aws:MultiFactorAuthPresent.
+# Usuarios IAM: solo con MFA. Roles federados (IAM Identity Center o el rol
+# administrado de un proyecto AWS con Builder ID): el MFA lo exige el inicio de
+# sesión y esas sesiones nunca traen aws:MultiFactorAuthPresent.
 locals {
-  sso_operators = [for arn in var.operator_arns : arn if strcontains(arn, ":role/aws-reserved/sso.amazonaws.com/")]
-  mfa_operators = [for arn in var.operator_arns : arn if !contains(local.sso_operators, arn)]
+  mfa_operators = [for arn in var.operator_arns : arn if strcontains(arn, ":user/")]
+  sso_operators = [for arn in var.operator_arns : arn if !contains(local.mfa_operators, arn)]
 }
 
 data "aws_iam_policy_document" "operator_trust" {
@@ -35,7 +36,7 @@ data "aws_iam_policy_document" "operator_trust" {
   dynamic "statement" {
     for_each = length(local.sso_operators) > 0 ? [1] : []
     content {
-      sid     = "SsoSessions"
+      sid     = "FederatedSessions"
       actions = ["sts:AssumeRole", "sts:SetSourceIdentity"]
       principals {
         type        = "AWS"

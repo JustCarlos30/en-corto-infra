@@ -1,6 +1,6 @@
 variable "region" {
   type    = string
-  default = "us-east-1"
+  default = "us-east-2"
 }
 
 variable "state_bucket_name" {
@@ -31,10 +31,10 @@ variable "github_repository" {
 
 variable "operator_arns" {
   type        = list(string)
-  description = "Identidades humanas (usuario IAM o rol de SSO) que pueden asumir los roles de operador, siempre con MFA."
+  description = "Identidades humanas que asumen los roles de operador: usuarios IAM (se exige MFA) o roles federados como SSO o AccountFullAccessRole."
   validation {
-    condition     = length(var.operator_arns) > 0 && alltrue([for arn in var.operator_arns : can(regex("^arn:aws:(iam|sts)::[0-9]{12}:", arn))])
-    error_message = "Indica al menos un ARN de IAM válido."
+    condition     = length(var.operator_arns) > 0 && alltrue([for arn in var.operator_arns : can(regex("^arn:aws:iam::[0-9]{12}:(user|role)/", arn))])
+    error_message = "Indica al menos un ARN de usuario o rol de IAM (arn:aws:iam::…), no el de una sesión (arn:aws:sts::…)."
   }
 }
 

@@ -1,4 +1,4 @@
-region            = "us-east-1"
+region            = "us-east-2"
 state_bucket_name = "encorto-tfstate-REEMPLAZA"
 name              = "encorto-test"
 state_prefix      = "encorto/test"
