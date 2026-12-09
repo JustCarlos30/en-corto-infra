@@ -14,19 +14,21 @@ variable "name" {
 
 variable "domain_name" {
   type        = string
-  description = "Dominio público de la API (p. ej. api.encorto.mx). WhatsApp y el login exigen HTTPS."
+  default     = null
+  description = "Dominio público de la API (p. ej. api.encorto.mx). Sin dominio, CloudFront da la URL HTTPS (*.cloudfront.net)."
   validation {
-    condition     = can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", var.domain_name))
+    condition     = var.domain_name == null || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", var.domain_name))
     error_message = "Indica un nombre de dominio válido en minúsculas."
   }
 }
 
 variable "hosted_zone_id" {
   type        = string
-  description = "Zona de Route 53 existente que contiene domain_name; valida el certificado y publica el alias."
+  default     = null
+  description = "Zona de Route 53 que contiene domain_name; se exige junto con el dominio."
   validation {
-    condition     = can(regex("^Z[A-Z0-9]{4,31}$", var.hosted_zone_id))
-    error_message = "Indica el ID de una zona de Route 53."
+    condition     = (var.hosted_zone_id == null) == (var.domain_name == null) && (var.hosted_zone_id == null || can(regex("^Z[A-Z0-9]{4,31}$", var.hosted_zone_id)))
+    error_message = "domain_name y hosted_zone_id van juntos; el ID de zona empieza con Z."
   }
 }
 
