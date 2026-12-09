@@ -4,3 +4,5 @@ name              = "encorto-test"
 state_prefix      = "encorto/test"
 github_repository = "JustCarlos30/ya-cayo"
 operator_arns     = ["arn:aws:iam::123456789012:user/REEMPLAZA"]
+# Sujetos inmutables de GitHub: gh api repos/<dueño>/<nombre>/actions/oidc/customization/sub
+# github_subject_prefix = "repo:dueño@ID/nombre@ID"

@@ -13,8 +13,25 @@ variables {
   operator_arns     = ["arn:aws:iam::123456789012:user/operador"]
 }
 
+run "immutable_github_subject" {
+  command = plan
+  variables {
+    github_subject_prefix = "repo:JustCarlos30@348852955/ya-cayo@1490056630"
+  }
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.github_trust["images"].statement[0].condition :
+      c.variable == "token.actions.githubusercontent.com:sub" && contains(c.values, "repo:JustCarlos30@348852955/ya-cayo@1490056630:environment:release-images")
+    ])
+    error_message = "Con sujetos inmutables, la confianza exige los IDs del dueño y del repositorio."
+  }
+}
+
 run "one_github_environment_per_role" {
   command = plan
+  variables {
+    github_subject_prefix = null
+  }
   assert {
     condition = alltrue([
       for key, environment in { images = "release-images", runtime = "release-runtime" } :
