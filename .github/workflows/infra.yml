@@ -3,11 +3,11 @@ on:
   pull_request:
     paths:
       - 'infra/**'
-      - 'scripts/gcp/**'
+      - 'scripts/aws/**'
       - 'scripts/setup-terraform.sh'
       - '.terraform-version'
       - '.github/workflows/infra.yml'
-      - 'docs/gcp.md'
+      - 'docs/aws.md'
 
 permissions:
   contents: read
@@ -20,4 +20,4 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/setup-terraform.sh
-      - run: bash scripts/gcp/check.sh
+      - run: bash scripts/aws/check.sh

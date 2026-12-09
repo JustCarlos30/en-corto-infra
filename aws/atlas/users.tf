@@ -1,0 +1,54 @@
+locals {
+  # Ambas identidades inicializan los índices al arrancar; los permisos de
+  # escritura se limitan a las operaciones usadas por cada servicio.
+  permissions = {
+    api = {
+      FIND         = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_patients"]
+      INSERT       = ["business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_events"]
+      UPDATE       = ["business_auth_requests", "business_exchange_limits", "payment_patients"]
+      CREATE_INDEX = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients"]
+    }
+    worker = {
+      FIND         = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients"]
+      INSERT       = ["tenant_template_jobs", "payment_charges", "payment_patients"]
+      UPDATE       = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "payment_charges", "payment_events", "payment_patients"]
+      CREATE_INDEX = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients"]
+    }
+  }
+}
+
+resource "mongodbatlas_custom_db_role" "runtime" {
+  for_each   = local.permissions
+  project_id = var.atlas_project_id
+  role_name  = "${local.name}-${each.key}"
+  dynamic "actions" {
+    for_each = each.value
+    content {
+      action = actions.key
+      dynamic "resources" {
+        for_each = actions.value
+        content {
+          database_name   = "yacayo"
+          collection_name = resources.value
+        }
+      }
+    }
+  }
+}
+
+resource "mongodbatlas_database_user" "runtime" {
+  for_each            = toset(["api", "worker"])
+  project_id          = var.atlas_project_id
+  username            = "${local.name}-${each.key}"
+  auth_database_name  = "admin"
+  password_wo         = var.mongo_passwords[each.key]
+  password_wo_version = var.credential_revision
+  roles {
+    role_name     = mongodbatlas_custom_db_role.runtime[each.key].role_name
+    database_name = "admin"
+  }
+  scopes {
+    name = mongodbatlas_advanced_cluster.test.name
+    type = "CLUSTER"
+  }
+}
