@@ -6,26 +6,26 @@ override_data {
     outputs = {
       public_origin = "https://api.encorto.example"
       image_repositories = {
-        api    = "123456789012.dkr.ecr.us-east-1.amazonaws.com/encorto-test/api"
-        worker = "123456789012.dkr.ecr.us-east-1.amazonaws.com/encorto-test/worker"
+        api    = "123456789012.dkr.ecr.us-east-2.amazonaws.com/encorto-test/api"
+        worker = "123456789012.dkr.ecr.us-east-2.amazonaws.com/encorto-test/worker"
       }
       runtime_config = {
-        region          = "us-east-1", name = "encorto-test"
-        cluster_arn     = "arn:aws:ecs:us-east-1:123456789012:cluster/encorto-test"
+        region          = "us-east-2", name = "encorto-test"
+        cluster_arn     = "arn:aws:ecs:us-east-2:123456789012:cluster/encorto-test"
         subnets         = ["subnet-aaaa", "subnet-bbbb"]
         security_groups = { api = "sg-api", worker = "sg-worker" }
-        target_group    = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/encorto-test-api/abc"
+        target_group    = "arn:aws:elasticloadbalancing:us-east-2:123456789012:targetgroup/encorto-test-api/abc"
         log_groups      = { api = "/ecs/encorto-test/api", worker = "/ecs/encorto-test/worker" }
         execution_roles = { api = "arn:aws:iam::123456789012:role/api", worker = "arn:aws:iam::123456789012:role/worker" }
       }
       secret_arns = {
-        api-mongo-uri        = "arn:aws:secretsmanager:us-east-1:123456789012:secret:api-mongo"
-        worker-mongo-uri     = "arn:aws:secretsmanager:us-east-1:123456789012:secret:worker-mongo"
-        kapso-api-key        = "arn:aws:secretsmanager:us-east-1:123456789012:secret:kapso-key"
-        kapso-webhook-secret = "arn:aws:secretsmanager:us-east-1:123456789012:secret:kapso-webhook"
-        pey-api-key          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:pey-key"
-        pey-webhook-secret   = "arn:aws:secretsmanager:us-east-1:123456789012:secret:pey-webhook"
-        llm-api-key          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:llm-key"
+        api-mongo-uri        = "arn:aws:secretsmanager:us-east-2:123456789012:secret:api-mongo"
+        worker-mongo-uri     = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-mongo"
+        kapso-api-key        = "arn:aws:secretsmanager:us-east-2:123456789012:secret:kapso-key"
+        kapso-webhook-secret = "arn:aws:secretsmanager:us-east-2:123456789012:secret:kapso-webhook"
+        pey-api-key          = "arn:aws:secretsmanager:us-east-2:123456789012:secret:pey-key"
+        pey-webhook-secret   = "arn:aws:secretsmanager:us-east-2:123456789012:secret:pey-webhook"
+        llm-api-key          = "arn:aws:secretsmanager:us-east-2:123456789012:secret:llm-key"
       }
     }
   }
@@ -37,8 +37,8 @@ variables {
   operator_phones       = ["525500000001"]
   kapso_phone_number_id = "1234"
   images = {
-    api    = "123456789012.dkr.ecr.us-east-1.amazonaws.com/encorto-test/api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    worker = "123456789012.dkr.ecr.us-east-1.amazonaws.com/encorto-test/worker@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    api    = "123456789012.dkr.ecr.us-east-2.amazonaws.com/encorto-test/api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    worker = "123456789012.dkr.ecr.us-east-2.amazonaws.com/encorto-test/worker@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
   }
 }
 
