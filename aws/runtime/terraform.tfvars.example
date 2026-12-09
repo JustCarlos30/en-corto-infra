@@ -1,4 +1,4 @@
-region                = "us-east-1"
+region                = "us-east-2"
 state_bucket          = "encorto-tfstate-REEMPLAZA"
 business_id           = "consultorio"
 operator_phones       = ["5215500000001"]

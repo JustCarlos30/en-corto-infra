@@ -7,8 +7,8 @@ override_data {
     outputs = {
       runtime_config = { name = "encorto-test" }
       secret_arns = {
-        api-mongo-uri    = "arn:aws:secretsmanager:us-east-1:123456789012:secret:encorto-test/api-mongo-uri-AbCdEf"
-        worker-mongo-uri = "arn:aws:secretsmanager:us-east-1:123456789012:secret:encorto-test/worker-mongo-uri-AbCdEf"
+        api-mongo-uri    = "arn:aws:secretsmanager:us-east-2:123456789012:secret:encorto-test/api-mongo-uri-AbCdEf"
+        worker-mongo-uri = "arn:aws:secretsmanager:us-east-2:123456789012:secret:encorto-test/worker-mongo-uri-AbCdEf"
       }
     }
   }

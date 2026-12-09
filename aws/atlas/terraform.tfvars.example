@@ -1,4 +1,4 @@
-region           = "us-east-1"
+region           = "us-east-2"
 state_bucket     = "encorto-tfstate-REEMPLAZA"
 atlas_project_id = "0123456789abcdef01234567"
 atlas_region     = "US_EAST_1"
