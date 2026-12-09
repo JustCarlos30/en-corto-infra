@@ -1,7 +1,7 @@
 # GitHub Actions despliega con credenciales temporales (OIDC): no existe
 # ninguna access key de larga duración. Cada job asume un rol distinto y solo
 # desde su propio environment de GitHub, así que publicar imágenes no permite
-# desplegar y desplegar no permite publicar.
+# desplegar, desplegar no permite publicar y la landing no toca el backend.
 locals {
   account_id   = data.aws_caller_identity.current.account_id
   github_oidc  = "token.actions.githubusercontent.com"
@@ -9,6 +9,7 @@ locals {
   github_roles = {
     images  = { environment = "release-images", policy = data.aws_iam_policy_document.images.json }
     runtime = { environment = "release-runtime", policy = data.aws_iam_policy_document.runtime.json }
+    site    = { environment = "release-site", policy = data.aws_iam_policy_document.site.json }
   }
 }
 
@@ -39,7 +40,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.github_oidc}:sub"
-      values   = ["repo:${var.github_repository}:environment:${each.value.environment}"]
+      values   = ["${coalesce(var.github_subject_prefix, "repo:${var.github_repository}")}:environment:${each.value.environment}"]
     }
   }
 }

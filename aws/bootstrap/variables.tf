@@ -29,6 +29,16 @@ variable "github_repository" {
   }
 }
 
+variable "github_subject_prefix" {
+  type        = string
+  default     = null
+  description = "Prefijo del claim sub de GitHub. Con sujetos inmutables (el default de GitHub) incluye los IDs: repo:dueño@ID/nombre@ID. Se consulta con gh api repos/<dueño>/<nombre>/actions/oidc/customization/sub (sub_claim_prefix)."
+  validation {
+    condition     = var.github_subject_prefix == null ? true : can(regex("^repo:[A-Za-z0-9-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?$", var.github_subject_prefix))
+    error_message = "Usa repo:dueño/nombre o repo:dueño@ID/nombre@ID."
+  }
+}
+
 variable "operator_arns" {
   type        = list(string)
   description = "Identidades humanas que asumen los roles de operador: usuarios IAM (se exige MFA) o roles federados como SSO o AccountFullAccessRole."

@@ -8,7 +8,7 @@ terraform_bin="${PWD}/.tools/bin/terraform"
 export TF_PLUGIN_CACHE_DIR="${PWD}/.tools/terraform-plugins"
 mkdir -p "$TF_PLUGIN_CACHE_DIR"
 "$terraform_bin" fmt -check -recursive infra/aws
-for stack in bootstrap foundation atlas runtime; do
+for stack in bootstrap foundation atlas runtime site; do
   export TF_DATA_DIR="${PWD}/.tools/terraform-check/${stack}"
   "$terraform_bin" -chdir="infra/aws/${stack}" init -backend=false -input=false -lockfile=readonly >/dev/null
   "$terraform_bin" -chdir="infra/aws/${stack}" validate -no-color
