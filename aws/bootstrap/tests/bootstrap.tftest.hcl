@@ -34,7 +34,7 @@ run "one_github_environment_per_role" {
   }
   assert {
     condition = alltrue([
-      for key, environment in { images = "release-images", runtime = "release-runtime" } :
+      for key, environment in { images = "release-images", runtime = "release-runtime", site = "release-site" } :
       anytrue([
         for c in data.aws_iam_policy_document.github_trust[key].statement[0].condition :
         c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1 && contains(c.values, "repo:JustCarlos30/ya-cayo:environment:${environment}")
@@ -64,7 +64,7 @@ run "nobody_reads_secret_values" {
   command = plan
   assert {
     condition = !anytrue(flatten([
-      for doc in [data.aws_iam_policy_document.images, data.aws_iam_policy_document.runtime, data.aws_iam_policy_document.secrets_writer] :
+      for doc in [data.aws_iam_policy_document.images, data.aws_iam_policy_document.runtime, data.aws_iam_policy_document.site, data.aws_iam_policy_document.secrets_writer] :
       [for s in doc.statement : contains(s.actions, "secretsmanager:GetSecretValue")]
     ]))
     error_message = "Ni CI ni el operador de secretos pueden leer valores."
@@ -112,4 +112,24 @@ run "reject_empty_operators" {
   command = plan
   variables { operator_arns = [] }
   expect_failures = [var.operator_arns]
+}
+
+run "site_role_only_touches_the_landing" {
+  command = plan
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.site.statement : alltrue([
+        for a in s.actions : startswith(a, "s3:") || startswith(a, "cloudfront:")
+      ])
+    ])
+    error_message = "El rol del sitio no toca ECR, ECS, IAM ni secretos."
+  }
+  assert {
+    condition = alltrue(flatten([
+      for s in data.aws_iam_policy_document.site.statement : [
+        for r in s.resources : startswith(r, "arn:aws:s3:::encorto-test-site-") || startswith(r, "arn:aws:cloudfront::")
+      ]
+    ]))
+    error_message = "El rol del sitio solo escribe en el bucket de la landing."
+  }
 }
