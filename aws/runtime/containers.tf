@@ -18,7 +18,8 @@ locals {
 }
 
 resource "aws_ecs_task_definition" "runtime" {
-  for_each                 = local.containers
+  # Itera por nombre: el mapa lleva valores sensibles y for_each no los admite.
+  for_each                 = toset(keys(local.containers))
   family                   = "${local.config.name}-${each.key}"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
@@ -34,12 +35,12 @@ resource "aws_ecs_task_definition" "runtime" {
   }
   container_definitions = jsonencode([{
     name                   = each.key
-    image                  = each.value.image
+    image                  = local.containers[each.key].image
     essential              = true
     readonlyRootFilesystem = true
-    portMappings           = each.value.ports
-    environment            = [for name, value in each.value.env : { name = name, value = value }]
-    secrets = [for name, secret in each.value.secrets : {
+    portMappings           = local.containers[each.key].ports
+    environment            = [for name, value in local.containers[each.key].env : { name = name, value = value }]
+    secrets = [for name, secret in local.containers[each.key].secrets : {
       name      = name
       valueFrom = local.foundation.secret_arns[secret]
     }]
@@ -57,7 +58,7 @@ resource "aws_ecs_task_definition" "runtime" {
   }])
   lifecycle {
     precondition {
-      condition     = startswith(each.value.image, "${local.foundation.image_repositories[each.key]}@")
+      condition     = startswith(local.containers[each.key].image, "${local.foundation.image_repositories[each.key]}@")
       error_message = "La imagen debe pertenecer al repositorio ECR de su servicio en foundation."
     }
   }
