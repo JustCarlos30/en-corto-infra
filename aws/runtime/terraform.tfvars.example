@@ -1,0 +1,6 @@
+region                = "us-east-1"
+state_bucket          = "encorto-tfstate-REEMPLAZA"
+business_id           = "consultorio"
+operator_phones       = ["5215500000001"]
+kapso_phone_number_id = "123456789012345"
+# images lo escribe scripts/aws/publish-images.sh en release.auto.tfvars.json

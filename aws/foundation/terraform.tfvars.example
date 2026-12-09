@@ -1,0 +1,4 @@
+region         = "us-east-1"
+name           = "encorto-test"
+domain_name    = "api.tudominio.mx"
+hosted_zone_id = "Z0123456789ABCDEFGHIJ"

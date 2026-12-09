@@ -1,0 +1,45 @@
+variable "region" {
+  type    = string
+  default = "us-east-1"
+}
+
+variable "state_bucket_name" {
+  type        = string
+  description = "Nombre globalmente único del bucket de estado."
+}
+
+variable "name" {
+  type        = string
+  default     = "encorto-test"
+  description = "Prefijo de recursos; debe coincidir con `name` de foundation."
+}
+
+variable "state_prefix" {
+  type        = string
+  default     = "encorto/test"
+  description = "Prefijo de las claves de estado en el bucket (foundation.tfstate, runtime.tfstate…)."
+}
+
+variable "github_repository" {
+  type        = string
+  description = "Repositorio de GitHub (dueño/nombre) que puede desplegar con OIDC."
+  validation {
+    condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.github_repository))
+    error_message = "Usa el formato dueño/nombre."
+  }
+}
+
+variable "operator_arns" {
+  type        = list(string)
+  description = "Identidades humanas (usuario IAM o rol de SSO) que pueden asumir los roles de operador, siempre con MFA."
+  validation {
+    condition     = length(var.operator_arns) > 0 && alltrue([for arn in var.operator_arns : can(regex("^arn:aws:(iam|sts)::[0-9]{12}:", arn))])
+    error_message = "Indica al menos un ARN de IAM válido."
+  }
+}
+
+variable "create_github_oidc_provider" {
+  type        = bool
+  default     = true
+  description = "false si la cuenta ya tiene el proveedor OIDC de GitHub (solo puede haber uno)."
+}

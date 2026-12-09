@@ -1,0 +1,24 @@
+name: infrastructure
+on:
+  pull_request:
+    paths:
+      - 'infra/**'
+      - 'scripts/aws/**'
+      - 'scripts/setup-terraform.sh'
+      - '.github/workflows/release.yml'
+      - '.terraform-version'
+      - '.github/workflows/infra.yml'
+      - 'docs/aws.md'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash scripts/setup-terraform.sh
+      - run: bash scripts/aws/check.sh
