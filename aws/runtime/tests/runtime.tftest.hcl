@@ -102,7 +102,7 @@ run "payments_credentials_separated" {
   command = plan
   variables {
     payments = { api_key_id = "01AAAAAAAAAAAAAAAAAAAAAAAA", bank_account_id = "01BBBBBBBBBBBBBBBBBBBBBBBB", reminder_template = "recordatorio" }
-    llm      = { model = "configured-model", audio_model = "configured-audio" }
+    llm      = { model = "configured-model" }
   }
   assert {
     condition     = contains(keys(local.api_secrets), "PEY_WEBHOOK_SECRET") && !contains(keys(local.api_secrets), "PEY_API_KEY") && !contains(keys(local.worker_secrets), "PEY_WEBHOOK_SECRET") && contains(keys(local.worker_secrets), "LLM_API_KEY")

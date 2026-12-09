@@ -135,14 +135,14 @@ variable "payments" {
 }
 
 variable "llm" {
-  description = "Interpretación opcional de propuestas; exige modelo de texto/visión y transcripción explícitos."
-  type        = object({ model = string, audio_model = string })
+  description = "Interpretación opcional de propuestas con Claude (texto, imágenes y transcripciones de Kapso); el modelo se elige explícitamente."
+  type        = object({ model = string })
   default     = null
   validation {
     condition = var.llm == null ? true : (
       var.payments != null &&
-      length(trimspace(var.llm.model)) > 0 && length(trimspace(var.llm.audio_model)) > 0
+      length(trimspace(var.llm.model)) > 0
     )
-    error_message = "LLM requiere payments y ambos modelos."
+    error_message = "LLM requiere payments y un modelo."
   }
 }
