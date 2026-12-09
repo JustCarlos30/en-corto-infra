@@ -1,0 +1,23 @@
+name: infrastructure
+on:
+  pull_request:
+    paths:
+      - 'infra/**'
+      - 'scripts/gcp/**'
+      - 'scripts/setup-terraform.sh'
+      - '.terraform-version'
+      - '.github/workflows/infra.yml'
+      - 'docs/gcp.md'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash scripts/setup-terraform.sh
+      - run: bash scripts/gcp/check.sh
