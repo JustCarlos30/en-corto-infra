@@ -12,16 +12,40 @@ variables {
 run "only_https_reaches_the_api" {
   command = plan
   assert {
-    condition     = aws_lb_listener.http.default_action[0].type == "redirect" && aws_lb_listener.https.protocol == "HTTPS"
-    error_message = "HTTP solo redirige; el tráfico se atiende por HTTPS."
+    condition     = aws_vpc_security_group_ingress_rule.alb.from_port == 443 && aws_vpc_security_group_ingress_rule.alb.to_port == 443
+    error_message = "La única entrada pública es HTTPS (443)."
+  }
+  assert {
+    condition     = aws_lb_listener.https.default_action[0].type == "fixed-response" && aws_lb_listener.https.default_action[0].fixed_response[0].status_code == "404"
+    error_message = "Lo que no es una ruta pública recibe 404 sin llegar a la app."
+  }
+  assert {
+    condition     = !contains(flatten(values(local.public_paths)), "/templates") && !contains(flatten(values(local.public_paths)), "/template-tests")
+    error_message = "El laboratorio preview no se expone en la nube."
   }
   assert {
     condition     = aws_vpc_security_group_ingress_rule.api_from_alb.from_port == 3000 && aws_vpc_security_group_ingress_rule.api_from_alb.cidr_ipv4 == null
     error_message = "La API solo acepta tráfico desde el balanceador."
   }
   assert {
-    condition     = aws_lb.api.drop_invalid_header_fields
-    error_message = "El balanceador descarta cabeceras inválidas."
+    condition     = aws_lb.api.drop_invalid_header_fields && aws_lb.api.desync_mitigation_mode == "strictest"
+    error_message = "El balanceador descarta cabeceras inválidas y peticiones ambiguas."
+  }
+}
+
+run "minimal_egress" {
+  command = plan
+  assert {
+    condition     = toset([for rule in aws_vpc_security_group_egress_rule.runtime : rule.from_port]) == toset([443, 27017]) && alltrue([for rule in aws_vpc_security_group_egress_rule.runtime : rule.ip_protocol == "tcp"])
+    error_message = "API y worker solo salen por TCP 443 y 27017."
+  }
+}
+
+run "waf_in_front" {
+  command = plan
+  assert {
+    condition     = length(aws_wafv2_web_acl.api.rule) == 4
+    error_message = "El WAF aplica reputación de IP, entradas maliciosas, reglas comunes y límite de acceso."
   }
 }
 

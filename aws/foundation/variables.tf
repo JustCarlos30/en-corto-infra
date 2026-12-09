@@ -34,3 +34,13 @@ variable "log_retention_days" {
   type    = number
   default = 14
 }
+
+variable "access_rate_limit" {
+  type        = number
+  default     = 300
+  description = "Peticiones por IP en 5 minutos fuera de los webhooks antes de bloquear."
+  validation {
+    condition     = var.access_rate_limit >= 100
+    error_message = "WAF exige un límite de al menos 100 peticiones por ventana."
+  }
+}

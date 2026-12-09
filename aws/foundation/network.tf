@@ -17,17 +17,17 @@ data "aws_subnets" "default" {
 
 resource "aws_security_group" "alb" {
   name        = "${var.name}-alb"
-  description = "Entrada publica HTTP/HTTPS al balanceador"
+  description = "Entrada publica solo HTTPS al balanceador"
   vpc_id      = data.aws_vpc.default.id
 }
 
+# Única entrada pública: HTTPS. No hay puerto 80 ni acceso directo a tareas.
 resource "aws_vpc_security_group_ingress_rule" "alb" {
-  for_each          = toset(["80", "443"])
   security_group_id = aws_security_group.alb.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
-  from_port         = tonumber(each.value)
-  to_port           = tonumber(each.value)
+  from_port         = 443
+  to_port           = 443
 }
 
 resource "aws_vpc_security_group_egress_rule" "alb_to_api" {
@@ -58,10 +58,21 @@ resource "aws_security_group" "worker" {
   vpc_id      = data.aws_vpc.default.id
 }
 
-# API y worker salen a internet (Kapso, pey, Atlas, ECR y logs).
+# Salida mínima: 443 (Kapso, pey, LLM, ECR, Secrets Manager, logs) y 27017
+# (Atlas). DNS y hora usan el resolvedor de la VPC, que no pasa por aquí.
+locals {
+  egress = {
+    for pair in setproduct(["api", "worker"], [443, 27017]) :
+    "${pair[0]}-${pair[1]}" => { group = pair[0], port = pair[1] }
+  }
+  runtime_groups = { api = aws_security_group.api.id, worker = aws_security_group.worker.id }
+}
+
 resource "aws_vpc_security_group_egress_rule" "runtime" {
-  for_each          = { api = aws_security_group.api.id, worker = aws_security_group.worker.id }
-  security_group_id = each.value
+  for_each          = local.egress
+  security_group_id = local.runtime_groups[each.value.group]
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
+  ip_protocol       = "tcp"
+  from_port         = each.value.port
+  to_port           = each.value.port
 }
