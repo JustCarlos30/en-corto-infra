@@ -107,6 +107,10 @@ run "secrets_split_by_service" {
     condition     = !contains(local.secret_access.api, "kapso-api-key") && !contains(local.secret_access.api, "pey-api-key")
     error_message = "La API no puede enviar mensajes ni crear cobros."
   }
+  assert {
+    condition     = !contains(local.secret_access.api, "worker-oauth-token-key") && contains(local.secret_access.worker, "worker-oauth-token-key")
+    error_message = "Solo el worker lee la llave que descifra refresh tokens OAuth."
+  }
 }
 
 run "immutable_images" {

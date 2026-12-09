@@ -19,13 +19,16 @@ override_data {
         execution_roles = { api = "arn:aws:iam::123456789012:role/api", worker = "arn:aws:iam::123456789012:role/worker" }
       }
       secret_arns = {
-        api-mongo-uri        = "arn:aws:secretsmanager:us-east-2:123456789012:secret:api-mongo"
-        worker-mongo-uri     = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-mongo"
-        kapso-api-key        = "arn:aws:secretsmanager:us-east-2:123456789012:secret:kapso-key"
-        kapso-webhook-secret = "arn:aws:secretsmanager:us-east-2:123456789012:secret:kapso-webhook"
-        pey-api-key          = "arn:aws:secretsmanager:us-east-2:123456789012:secret:pey-key"
-        pey-webhook-secret   = "arn:aws:secretsmanager:us-east-2:123456789012:secret:pey-webhook"
-        llm-api-key          = "arn:aws:secretsmanager:us-east-2:123456789012:secret:llm-key"
+        api-mongo-uri              = "arn:aws:secretsmanager:us-east-2:123456789012:secret:api-mongo"
+        worker-mongo-uri           = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-mongo"
+        kapso-api-key              = "arn:aws:secretsmanager:us-east-2:123456789012:secret:kapso-key"
+        kapso-webhook-secret       = "arn:aws:secretsmanager:us-east-2:123456789012:secret:kapso-webhook"
+        pey-api-key                = "arn:aws:secretsmanager:us-east-2:123456789012:secret:pey-key"
+        pey-webhook-secret         = "arn:aws:secretsmanager:us-east-2:123456789012:secret:pey-webhook"
+        llm-api-key                = "arn:aws:secretsmanager:us-east-2:123456789012:secret:llm-key"
+        api-oauth-client-secret    = "arn:aws:secretsmanager:us-east-2:123456789012:secret:api-oauth"
+        worker-oauth-client-secret = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-oauth"
+        worker-oauth-token-key     = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-oauth-key"
       }
     }
   }
@@ -108,4 +111,59 @@ run "payments_credentials_separated" {
     condition     = contains(keys(local.api_secrets), "PEY_WEBHOOK_SECRET") && !contains(keys(local.api_secrets), "PEY_API_KEY") && !contains(keys(local.worker_secrets), "PEY_WEBHOOK_SECRET") && contains(keys(local.worker_secrets), "LLM_API_KEY")
     error_message = "API verifica firmas; solo worker puede crear cobros o llamar al modelo."
   }
+}
+
+run "payments_without_pey_ids" {
+  command = plan
+  variables {
+    payments = {}
+    llm      = { model = "claude-haiku-5-5" }
+  }
+  assert {
+    condition     = length(local.payments_env) == 1 && local.payments_env.PAYMENTS_ENABLED == "1" && contains(keys(local.worker_secrets), "PEY_API_KEY")
+    error_message = "Sin IDs, pey usa la cuenta ligada: no se definen variables vacías."
+  }
+}
+
+run "reject_malformed_pey_id" {
+  command = plan
+  variables {
+    payments = { bank_account_id = "no-es-un-id" }
+  }
+  expect_failures = [var.payments]
+}
+
+run "oauth_api_only_encrypts" {
+  command = plan
+  variables {
+    oauth = { client_id = "123-abc.apps.googleusercontent.com", token_public_key = "MCowBQYDK2VuAyEAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=" }
+  }
+  assert {
+    condition     = !contains(keys(local.api_secrets), "OAUTH_TOKEN_PRIVATE_KEY") && contains(keys(local.worker_secrets), "OAUTH_TOKEN_PRIVATE_KEY")
+    error_message = "Solo el worker descifra refresh tokens; la API solo cifra con la llave pública."
+  }
+  assert {
+    condition     = local.api_secrets.OAUTH_GOOGLE_CLIENT_SECRET != local.worker_secrets.OAUTH_GOOGLE_CLIENT_SECRET
+    error_message = "Cada servicio lee el client secret de su propio contenedor."
+  }
+  assert {
+    condition     = local.api_env.OAUTH_TOKEN_PUBLIC_KEY == local.worker_env.OAUTH_TOKEN_PUBLIC_KEY
+    error_message = "API y worker usan la misma llave pública."
+  }
+}
+
+run "oauth_off_by_default" {
+  command = plan
+  assert {
+    condition     = !contains(keys(local.api_env), "OAUTH_GOOGLE_CLIENT_ID") && !contains(keys(local.worker_secrets), "OAUTH_TOKEN_PRIVATE_KEY")
+    error_message = "Sin var.oauth no se configuran conexiones."
+  }
+}
+
+run "reject_foreign_oauth_client" {
+  command = plan
+  variables {
+    oauth = { client_id = "evil.example.com", token_public_key = "MCowBQYDK2VuAyEAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=" }
+  }
+  expect_failures = [var.oauth]
 }

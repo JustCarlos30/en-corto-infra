@@ -45,7 +45,9 @@ variable "business_id" {
 }
 
 variable "operator_phones" {
-  type = list(string)
+  # Teléfonos e IDs: sensible para que el plan no los imprima en los logs públicos de Actions.
+  sensitive = true
+  type      = list(string)
   validation {
     condition = length(var.operator_phones) >= 1 && length(var.operator_phones) <= 16 && length(distinct(var.operator_phones)) == length(var.operator_phones) && alltrue([
       for phone in var.operator_phones : can(regex("^[1-9][0-9]{6,14}$", phone))
@@ -55,7 +57,9 @@ variable "operator_phones" {
 }
 
 variable "kapso_phone_number_id" {
-  type = string
+  # Teléfonos e IDs: sensible para que el plan no los imprima en los logs públicos de Actions.
+  sensitive = true
+  type      = string
   validation {
     condition     = can(regex("^[0-9]+$", var.kapso_phone_number_id))
     error_message = "Indica el Phone Number ID numérico de Kapso."
@@ -63,8 +67,10 @@ variable "kapso_phone_number_id" {
 }
 
 variable "business_chat_phone" {
-  type    = string
-  default = ""
+  # Teléfonos e IDs: sensible para que el plan no los imprima en los logs públicos de Actions.
+  sensitive = true
+  type      = string
+  default   = ""
   validation {
     condition     = var.business_chat_phone == "" || can(regex("^[1-9][0-9]{6,14}$", var.business_chat_phone))
     error_message = "Teléfono público internacional solo dígitos, o vacío."
@@ -72,6 +78,8 @@ variable "business_chat_phone" {
 }
 
 variable "template_test" {
+  # Teléfonos e IDs: sensible para que el plan no los imprima en los logs públicos de Actions.
+  sensitive   = true
   description = "null para sandbox/comandos. Requiere producción y plantillas APPROVED."
   type = object({
     recipient    = string
@@ -111,11 +119,13 @@ variable "api_instances" {
 }
 
 variable "payments" {
+  # Teléfonos e IDs: sensible para que el plan no los imprima en los logs públicos de Actions.
+  sensitive   = true
   description = "Activa cobros PEY. Los secretos viven en Secrets Manager. CEP es evidencia adicional."
   type = object({
-    api_key_id         = string
-    bank_account_id    = string
-    reminder_template  = string
+    api_key_id         = optional(string, "")
+    bank_account_id    = optional(string, "")
+    reminder_template  = optional(string, "")
     template_language  = optional(string, "es_MX")
     media_hosts        = optional(list(string), ["lookaside.fbsbx.com"])
     receiver_clabe     = optional(string, "")
@@ -126,11 +136,11 @@ variable "payments" {
   default = null
   validation {
     condition = var.payments == null ? true : (
-      can(regex("^[0-9A-HJKMNP-TV-Z]{26}$", var.payments.api_key_id)) &&
-      can(regex("^[0-9A-HJKMNP-TV-Z]{26}$", var.payments.bank_account_id)) &&
-      can(regex("^[a-z0-9_]+$", var.payments.reminder_template))
+      can(regex("^([0-9A-HJKMNP-TV-Z]{26})?$", var.payments.api_key_id)) &&
+      can(regex("^([0-9A-HJKMNP-TV-Z]{26})?$", var.payments.bank_account_id)) &&
+      can(regex("^[a-z0-9_]*$", var.payments.reminder_template))
     )
-    error_message = "Configura IDs PEY y plantilla aprobada."
+    error_message = "IDs PEY (26 caracteres) y plantilla son opcionales, pero deben tener formato válido."
   }
 }
 
@@ -144,5 +154,18 @@ variable "llm" {
       length(trimspace(var.llm.model)) > 0
     )
     error_message = "LLM requiere payments y un modelo."
+  }
+}
+
+variable "oauth" {
+  description = "Conexiones OAuth de solo lectura (ADR 0015). null las apaga. Genera el par con pnpm oauth:keys; la privada va en worker-oauth-token-key."
+  type        = object({ client_id = string, token_public_key = string })
+  default     = null
+  validation {
+    condition = var.oauth == null ? true : (
+      can(regex("^[\\w.-]+\\.apps\\.googleusercontent\\.com$", var.oauth.client_id)) &&
+      can(regex("^[A-Za-z0-9+/]{40,200}={0,2}$", var.oauth.token_public_key))
+    )
+    error_message = "Indica el client ID de Google y la llave pública X25519 en base64 DER."
   }
 }

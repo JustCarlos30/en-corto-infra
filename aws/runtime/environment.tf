@@ -1,10 +1,16 @@
 locals {
-  payments_env = var.payments == null ? {} : {
-    PAYMENTS_ENABLED    = "1"
-    PEY_API_KEY_ID      = var.payments.api_key_id
-    PEY_BANK_ACCOUNT_ID = var.payments.bank_account_id
+  # Los IDs vacíos no se definen: pey usa la cuenta ligada a la API key.
+  payments_env = var.payments == null ? {} : merge(
+    { PAYMENTS_ENABLED = "1" },
+    var.payments.api_key_id == "" ? {} : { PEY_API_KEY_ID = var.payments.api_key_id },
+    var.payments.bank_account_id == "" ? {} : { PEY_BANK_ACCOUNT_ID = var.payments.bank_account_id },
+  )
+  # Conexiones OAuth (ADR 0015). La llave pública no es secreta: solo permite cifrar.
+  oauth_env = var.oauth == null ? {} : {
+    OAUTH_GOOGLE_CLIENT_ID = var.oauth.client_id
+    OAUTH_TOKEN_PUBLIC_KEY = var.oauth.token_public_key
   }
-  common_env = merge(local.payments_env, {
+  common_env = merge(local.payments_env, local.oauth_env, {
     NODE_ENV                 = "production"
     TEMPLATE_TEST_MODE       = "live"
     BUSINESS_ID              = var.business_id
@@ -37,10 +43,15 @@ locals {
   api_secrets = merge({
     MONGO_URI            = "api-mongo-uri"
     KAPSO_WEBHOOK_SECRET = "kapso-webhook-secret"
-  }, var.payments == null ? {} : { PEY_WEBHOOK_SECRET = "pey-webhook-secret" })
+    }, var.payments == null ? {} : { PEY_WEBHOOK_SECRET = "pey-webhook-secret" },
+  var.oauth == null ? {} : { OAUTH_GOOGLE_CLIENT_SECRET = "api-oauth-client-secret" })
   worker_secrets = merge({
     MONGO_URI     = "worker-mongo-uri"
     KAPSO_API_KEY = "kapso-api-key"
     }, var.payments == null ? {} : { PEY_API_KEY = "pey-api-key" },
-  var.llm == null ? {} : { LLM_API_KEY = "llm-api-key" })
+    var.llm == null ? {} : { LLM_API_KEY = "llm-api-key" },
+    var.oauth == null ? {} : {
+      OAUTH_GOOGLE_CLIENT_SECRET = "worker-oauth-client-secret"
+      OAUTH_TOKEN_PRIVATE_KEY    = "worker-oauth-token-key"
+  })
 }

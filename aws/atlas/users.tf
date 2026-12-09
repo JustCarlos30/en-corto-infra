@@ -1,18 +1,22 @@
 locals {
-  # Ambas identidades inicializan los índices al arrancar; los permisos de
-  # escritura se limitan a las operaciones usadas por cada servicio.
+  # Ambas identidades inicializan los índices al arrancar. En una base vacía,
+  # crear un índice crea la colección, así que también necesitan
+  # CREATE_COLLECTION sobre esas mismas colecciones. Los permisos de escritura
+  # se limitan a las operaciones usadas por cada servicio.
   permissions = {
     api = {
-      FIND         = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_patients"]
-      INSERT       = ["business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_events"]
-      UPDATE       = ["business_auth_requests", "business_exchange_limits", "payment_patients"]
-      CREATE_INDEX = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients"]
+      FIND              = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_patients", "oauth_requests", "oauth_connections"]
+      INSERT            = ["business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_events", "oauth_connections"]
+      UPDATE            = ["business_auth_requests", "business_exchange_limits", "payment_patients", "oauth_requests", "oauth_connections"]
+      CREATE_INDEX      = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "oauth_requests", "oauth_connections"]
+      CREATE_COLLECTION = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "oauth_requests", "oauth_connections"]
     }
     worker = {
-      FIND         = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients"]
-      INSERT       = ["tenant_template_jobs", "payment_charges", "payment_patients"]
-      UPDATE       = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "payment_charges", "payment_events", "payment_patients"]
-      CREATE_INDEX = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients"]
+      FIND              = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "business_memory", "oauth_requests", "oauth_connections"]
+      INSERT            = ["tenant_template_jobs", "payment_charges", "payment_patients", "assistant_plans", "business_memory", "oauth_requests"]
+      UPDATE            = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "business_memory", "oauth_connections"]
+      CREATE_INDEX      = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "business_memory", "oauth_requests", "oauth_connections"]
+      CREATE_COLLECTION = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "business_memory", "oauth_requests", "oauth_connections"]
     }
   }
 }
