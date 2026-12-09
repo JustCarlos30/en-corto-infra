@@ -44,8 +44,19 @@ run "minimal_egress" {
 run "waf_in_front" {
   command = plan
   assert {
-    condition     = length(aws_wafv2_web_acl.api.rule) == 4
-    error_message = "El WAF aplica reputación de IP, entradas maliciosas, reglas comunes y límite de acceso."
+    condition     = length(aws_wafv2_web_acl.api.rule) == 7
+    error_message = "El WAF aplica reputación de IP, entradas maliciosas, reglas comunes, límites de acceso y webhooks, y forma de webhooks."
+  }
+}
+
+run "webhooks_need_signature_headers" {
+  command = plan
+  assert {
+    condition = alltrue([
+      for rule in aws_wafv2_web_acl.api.rule : length(rule.action[0].block) == 1
+      if contains(["kapso-webhook-shape", "pey-webhook-shape", "webhook-rate-limit", "access-rate-limit"], rule.name)
+    ])
+    error_message = "Webhooks sin forma válida o en inundación se bloquean en el borde."
   }
 }
 

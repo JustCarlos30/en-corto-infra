@@ -44,3 +44,13 @@ variable "access_rate_limit" {
     error_message = "WAF exige un límite de al menos 100 peticiones por ventana."
   }
 }
+
+variable "webhook_rate_limit" {
+  type        = number
+  default     = 3000
+  description = "Peticiones por IP en 5 minutos a /webhooks/ antes de bloquear; alto para no cortar ráfagas de Kapso o pey."
+  validation {
+    condition     = var.webhook_rate_limit >= 100
+    error_message = "WAF exige un límite de al menos 100 peticiones por ventana."
+  }
+}

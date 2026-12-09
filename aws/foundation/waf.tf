@@ -1,6 +1,32 @@
-# Firewall de aplicación frente al ALB: reglas administradas de AWS y límite
-# de peticiones por IP en el acceso. Los webhooks quedan fuera del límite
-# porque Kapso y pey envían ráfagas desde pocas IPs.
+# Firewall de aplicación frente al ALB. La firma (HMAC) solo puede verificarla
+# la app con su secreto; aquí se corta lo que ni siquiera tiene forma válida y
+# las inundaciones, antes de que la app lea un byte.
+locals {
+  # Reglas administradas por AWS; las que estén en `count` solo registran.
+  managed_rules = [
+    { name = "AWSManagedRulesAmazonIpReputationList", count = [] },
+    { name = "AWSManagedRulesKnownBadInputsRuleSet", count = [] },
+    # Los webhooks aceptan hasta 64 KiB; la app ya limita el tamaño.
+    { name = "AWSManagedRulesCommonRuleSet", count = ["SizeRestrictions_BODY"] },
+  ]
+  # Un webhook sin POST o sin las cabeceras de firma de su proveedor se bloquea.
+  webhook_shapes = {
+    kapso = { path = "/webhooks/kapso", headers = ["x-webhook-signature"] }
+    pey   = { path = "/webhooks/pey", headers = ["webhook-id", "webhook-timestamp", "webhook-signature"] }
+  }
+  # Límites por IP cada 5 minutos: estricto en el acceso, alto en los webhooks
+  # porque Kapso y pey envían ráfagas legítimas desde pocas IPs.
+  rate_limits = {
+    access  = { limit = var.access_rate_limit, webhooks = false }
+    webhook = { limit = var.webhook_rate_limit, webhooks = true }
+  }
+  rule_names = concat(
+    [for rule in local.managed_rules : rule.name],
+    [for name in keys(local.webhook_shapes) : "${name}-webhook-shape"],
+    [for name in keys(local.rate_limits) : "${name}-rate-limit"],
+  )
+}
+
 resource "aws_wafv2_web_acl" "api" {
   name  = "${var.name}-api"
   scope = "REGIONAL"
@@ -9,84 +35,126 @@ resource "aws_wafv2_web_acl" "api" {
     allow {}
   }
 
-  rule {
-    name     = "ip-reputation"
-    priority = 1
-    override_action {
-      none {}
-    }
-    statement {
-      managed_rule_group_statement {
-        vendor_name = "AWS"
-        name        = "AWSManagedRulesAmazonIpReputationList"
+  dynamic "rule" {
+    for_each = local.managed_rules
+    content {
+      name     = rule.value.name
+      priority = index(local.rule_names, rule.value.name) + 1
+      override_action {
+        none {}
       }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = false
-      metric_name                = "ip-reputation"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  rule {
-    name     = "known-bad-inputs"
-    priority = 2
-    override_action {
-      none {}
-    }
-    statement {
-      managed_rule_group_statement {
-        vendor_name = "AWS"
-        name        = "AWSManagedRulesKnownBadInputsRuleSet"
-      }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = false
-      metric_name                = "known-bad-inputs"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  rule {
-    name     = "common"
-    priority = 3
-    override_action {
-      none {}
-    }
-    statement {
-      managed_rule_group_statement {
-        vendor_name = "AWS"
-        name        = "AWSManagedRulesCommonRuleSet"
-        # Los webhooks aceptan cuerpos de hasta 64 KiB; la app ya limita tamaño.
-        rule_action_override {
-          name = "SizeRestrictions_BODY"
-          action_to_use {
-            count {}
+      statement {
+        managed_rule_group_statement {
+          vendor_name = "AWS"
+          name        = rule.value.name
+          dynamic "rule_action_override" {
+            for_each = rule.value.count
+            content {
+              name = rule_action_override.value
+              action_to_use {
+                count {}
+              }
+            }
           }
         }
       }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = false
-      metric_name                = "common"
-      sampled_requests_enabled   = true
+      visibility_config {
+        cloudwatch_metrics_enabled = false
+        metric_name                = rule.value.name
+        sampled_requests_enabled   = true
+      }
     }
   }
 
-  rule {
-    name     = "access-rate-limit"
-    priority = 4
-    action {
-      block {}
+  dynamic "rule" {
+    for_each = local.webhook_shapes
+    content {
+      name     = "${rule.key}-webhook-shape"
+      priority = index(local.rule_names, "${rule.key}-webhook-shape") + 1
+      action {
+        block {}
+      }
+      statement {
+        and_statement {
+          statement {
+            byte_match_statement {
+              search_string         = rule.value.path
+              positional_constraint = "EXACTLY"
+              field_to_match {
+                uri_path {}
+              }
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
+            }
+          }
+          statement {
+            not_statement {
+              statement {
+                and_statement {
+                  statement {
+                    byte_match_statement {
+                      search_string         = "POST"
+                      positional_constraint = "EXACTLY"
+                      field_to_match {
+                        method {}
+                      }
+                      text_transformation {
+                        priority = 0
+                        type     = "NONE"
+                      }
+                    }
+                  }
+                  dynamic "statement" {
+                    for_each = rule.value.headers
+                    content {
+                      size_constraint_statement {
+                        comparison_operator = "GT"
+                        size                = 0
+                        field_to_match {
+                          single_header {
+                            name = statement.value
+                          }
+                        }
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = false
+        metric_name                = "${rule.key}-webhook-shape"
+        sampled_requests_enabled   = true
+      }
     }
-    statement {
-      rate_based_statement {
-        limit              = var.access_rate_limit
-        aggregate_key_type = "IP"
-        scope_down_statement {
-          not_statement {
-            statement {
-              byte_match_statement {
+  }
+
+  dynamic "rule" {
+    for_each = local.rate_limits
+    content {
+      name     = "${rule.key}-rate-limit"
+      priority = index(local.rule_names, "${rule.key}-rate-limit") + 1
+      action {
+        block {}
+      }
+      statement {
+        rate_based_statement {
+          limit              = rule.value.limit
+          aggregate_key_type = "IP"
+          # Cada límite cuenta solo su lado: webhooks o todo lo demás.
+          scope_down_statement {
+            dynamic "byte_match_statement" {
+              for_each = rule.value.webhooks ? [1] : []
+              content {
                 search_string         = "/webhooks/"
                 positional_constraint = "STARTS_WITH"
                 field_to_match {
@@ -98,14 +166,32 @@ resource "aws_wafv2_web_acl" "api" {
                 }
               }
             }
+            dynamic "not_statement" {
+              for_each = rule.value.webhooks ? [] : [1]
+              content {
+                statement {
+                  byte_match_statement {
+                    search_string         = "/webhooks/"
+                    positional_constraint = "STARTS_WITH"
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = false
-      metric_name                = "access-rate-limit"
-      sampled_requests_enabled   = true
+      visibility_config {
+        cloudwatch_metrics_enabled = false
+        metric_name                = "${rule.key}-rate-limit"
+        sampled_requests_enabled   = true
+      }
     }
   }
 
