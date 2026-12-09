@@ -31,8 +31,10 @@ locals {
   # Rutas públicas de la API. Lo demás (laboratorio preview, rutas inventadas)
   # recibe 404 en el balanceador sin llegar a la aplicación.
   public_paths = {
-    access   = ["/acceso", "/acceso.js", "/acceso.css", "/health"]
-    auth     = ["/auth/exchange", "/auth/me", "/auth/logout"]
+    access = ["/acceso", "/acceso.js", "/acceso.css", "/health"]
+    auth   = ["/auth/exchange", "/auth/me", "/auth/logout"]
+    # Conexiones OAuth de solo lectura (ADR 0015); exigen la sesión de la operadora.
+    oauth    = ["/conectar", "/conectar.js", "/oauth/start", "/oauth/callback"]
     webhooks = ["/webhooks/kapso", "/webhooks/pey"]
   }
 }
