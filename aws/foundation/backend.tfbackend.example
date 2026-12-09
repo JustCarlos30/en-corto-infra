@@ -1,5 +1,5 @@
 bucket       = "encorto-tfstate-REEMPLAZA"
 key          = "encorto/test/foundation.tfstate"
-region       = "us-east-1"
+region       = "us-east-2"
 use_lockfile = true
 encrypt      = true

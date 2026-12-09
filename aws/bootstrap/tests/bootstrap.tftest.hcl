@@ -64,6 +64,7 @@ run "operators_need_mfa" {
     operator_arns = [
       "arn:aws:iam::123456789012:user/operador",
       "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Admin_0123456789abcdef",
+      "arn:aws:iam::123456789012:role/managed/AccountFullAccessRole",
     ]
   }
   assert {
@@ -78,6 +79,16 @@ run "operators_need_mfa" {
     condition     = !contains(local.mfa_operators, "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Admin_0123456789abcdef")
     error_message = "Un rol de SSO no se mezcla con los usuarios que requieren MFA."
   }
+  assert {
+    condition     = local.mfa_operators == ["arn:aws:iam::123456789012:user/operador"] && length(local.sso_operators) == 2
+    error_message = "Solo los usuarios IAM exigen MFA; los roles federados entran por su sentencia."
+  }
+}
+
+run "reject_session_arn" {
+  command = plan
+  variables { operator_arns = ["arn:aws:sts::123456789012:assumed-role/AccountFullAccessRole/sesion"] }
+  expect_failures = [var.operator_arns]
 }
 
 run "reject_empty_operators" {

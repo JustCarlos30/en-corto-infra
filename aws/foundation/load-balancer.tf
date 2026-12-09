@@ -37,14 +37,21 @@ locals {
   }
 }
 
-resource "aws_lb_listener" "https" {
+# Sin dominio, solo CloudFront conoce esta cabecera: una petición que llegue
+# al ALB por otro camino no coincide con ninguna regla y recibe 404.
+resource "random_password" "origin_verify" {
+  length  = 48
+  special = false
+}
+
+resource "aws_lb_listener" "public" {
   load_balancer_arn = aws_lb.api.arn
-  port              = 443
-  protocol          = "HTTPS"
-  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-  certificate_arn   = aws_acm_certificate_validation.api.certificate_arn
-  # Solo HTTPS, también en visitas futuras.
-  routing_http_response_strict_transport_security_header_value = "max-age=31536000; includeSubDomains"
+  port              = local.use_domain ? 443 : 80
+  protocol          = local.use_domain ? "HTTPS" : "HTTP"
+  ssl_policy        = local.use_domain ? "ELBSecurityPolicy-TLS13-1-2-2021-06" : null
+  certificate_arn   = local.use_domain ? aws_acm_certificate_validation.api[0].certificate_arn : null
+  # Solo HTTPS, también en visitas futuras (sin dominio lo envía CloudFront).
+  routing_http_response_strict_transport_security_header_value = local.use_domain ? "max-age=31536000; includeSubDomains" : null
   default_action {
     type = "fixed-response"
     fixed_response {
@@ -57,7 +64,7 @@ resource "aws_lb_listener" "https" {
 
 resource "aws_lb_listener_rule" "public" {
   for_each     = local.public_paths
-  listener_arn = aws_lb_listener.https.arn
+  listener_arn = aws_lb_listener.public.arn
   priority     = index(keys(local.public_paths), each.key) + 10
   action {
     type             = "forward"
@@ -66,6 +73,15 @@ resource "aws_lb_listener_rule" "public" {
   condition {
     path_pattern {
       values = each.value
+    }
+  }
+  dynamic "condition" {
+    for_each = local.use_domain ? [] : [1]
+    content {
+      http_header {
+        http_header_name = "x-origin-verify"
+        values           = [random_password.origin_verify.result]
+      }
     }
   }
 }

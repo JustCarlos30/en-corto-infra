@@ -148,8 +148,17 @@ resource "aws_wafv2_web_acl" "api" {
       }
       statement {
         rate_based_statement {
-          limit              = rule.value.limit
-          aggregate_key_type = "IP"
+          limit = rule.value.limit
+          # Sin dominio el ALB solo ve IPs de CloudFront: se cuenta la IP real
+          # que CloudFront escribe en x-viewer-ip.
+          aggregate_key_type = local.use_domain ? "IP" : "FORWARDED_IP"
+          dynamic "forwarded_ip_config" {
+            for_each = local.use_domain ? [] : [1]
+            content {
+              header_name       = local.viewer_ip_header
+              fallback_behavior = "MATCH"
+            }
+          }
           # Cada límite cuenta solo su lado: webhooks o todo lo demás.
           scope_down_statement {
             dynamic "byte_match_statement" {
