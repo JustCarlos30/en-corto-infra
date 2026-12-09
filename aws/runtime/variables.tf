@@ -123,9 +123,9 @@ variable "payments" {
   sensitive   = true
   description = "Activa cobros PEY. Los secretos viven en Secrets Manager. CEP es evidencia adicional."
   type = object({
-    api_key_id         = string
-    bank_account_id    = string
-    reminder_template  = string
+    api_key_id         = optional(string, "")
+    bank_account_id    = optional(string, "")
+    reminder_template  = optional(string, "")
     template_language  = optional(string, "es_MX")
     media_hosts        = optional(list(string), ["lookaside.fbsbx.com"])
     receiver_clabe     = optional(string, "")
@@ -136,11 +136,11 @@ variable "payments" {
   default = null
   validation {
     condition = var.payments == null ? true : (
-      can(regex("^[0-9A-HJKMNP-TV-Z]{26}$", var.payments.api_key_id)) &&
-      can(regex("^[0-9A-HJKMNP-TV-Z]{26}$", var.payments.bank_account_id)) &&
-      can(regex("^[a-z0-9_]+$", var.payments.reminder_template))
+      can(regex("^([0-9A-HJKMNP-TV-Z]{26})?$", var.payments.api_key_id)) &&
+      can(regex("^([0-9A-HJKMNP-TV-Z]{26})?$", var.payments.bank_account_id)) &&
+      can(regex("^[a-z0-9_]*$", var.payments.reminder_template))
     )
-    error_message = "Configura IDs PEY y plantilla aprobada."
+    error_message = "IDs PEY (26 caracteres) y plantilla son opcionales, pero deben tener formato válido."
   }
 }
 

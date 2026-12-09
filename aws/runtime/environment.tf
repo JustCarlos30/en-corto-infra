@@ -1,9 +1,10 @@
 locals {
-  payments_env = var.payments == null ? {} : {
-    PAYMENTS_ENABLED    = "1"
-    PEY_API_KEY_ID      = var.payments.api_key_id
-    PEY_BANK_ACCOUNT_ID = var.payments.bank_account_id
-  }
+  # Los IDs vacíos no se definen: pey usa la cuenta ligada a la API key.
+  payments_env = var.payments == null ? {} : merge(
+    { PAYMENTS_ENABLED = "1" },
+    var.payments.api_key_id == "" ? {} : { PEY_API_KEY_ID = var.payments.api_key_id },
+    var.payments.bank_account_id == "" ? {} : { PEY_BANK_ACCOUNT_ID = var.payments.bank_account_id },
+  )
   # Conexiones OAuth (ADR 0015). La llave pública no es secreta: solo permite cifrar.
   oauth_env = var.oauth == null ? {} : {
     OAUTH_GOOGLE_CLIENT_ID = var.oauth.client_id

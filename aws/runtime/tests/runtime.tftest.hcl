@@ -113,6 +113,26 @@ run "payments_credentials_separated" {
   }
 }
 
+run "payments_without_pey_ids" {
+  command = plan
+  variables {
+    payments = {}
+    llm      = { model = "claude-haiku-5-5" }
+  }
+  assert {
+    condition     = length(local.payments_env) == 1 && local.payments_env.PAYMENTS_ENABLED == "1" && contains(keys(local.worker_secrets), "PEY_API_KEY")
+    error_message = "Sin IDs, pey usa la cuenta ligada: no se definen variables vacías."
+  }
+}
+
+run "reject_malformed_pey_id" {
+  command = plan
+  variables {
+    payments = { bank_account_id = "no-es-un-id" }
+  }
+  expect_failures = [var.payments]
+}
+
 run "oauth_api_only_encrypts" {
   command = plan
   variables {
