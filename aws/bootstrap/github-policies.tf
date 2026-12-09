@@ -68,3 +68,26 @@ data "aws_iam_policy_document" "runtime" {
     }
   }
 }
+
+# site: solo sincronizar la landing en su bucket e invalidar la caché de CloudFront.
+locals {
+  site_bucket = "arn:aws:s3:::${var.name}-site-${local.account_id}"
+}
+
+data "aws_iam_policy_document" "site" {
+  statement {
+    sid       = "ListSite"
+    actions   = ["s3:ListBucket"]
+    resources = [local.site_bucket]
+  }
+  statement {
+    sid       = "SyncSite"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["${local.site_bucket}/*"]
+  }
+  statement {
+    sid       = "InvalidateSite"
+    actions   = ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"]
+    resources = ["arn:aws:cloudfront::${local.account_id}:distribution/*"]
+  }
+}
