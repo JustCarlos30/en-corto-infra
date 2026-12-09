@@ -9,11 +9,16 @@ locals {
     "pey-api-key",
     "pey-webhook-secret",
     "llm-api-key",
+    # OAuth (ADR 0015): el client secret va en un contenedor por servicio y la
+    # llave privada del sealed box solo en el worker; la API solo cifra.
+    "api-oauth-client-secret",
+    "worker-oauth-client-secret",
+    "worker-oauth-token-key",
   ])
   # Cada servicio solo puede leer lo suyo.
   secret_access = {
-    api    = ["api-mongo-uri", "kapso-webhook-secret", "pey-webhook-secret"]
-    worker = ["worker-mongo-uri", "kapso-api-key", "pey-api-key", "llm-api-key"]
+    api    = ["api-mongo-uri", "kapso-webhook-secret", "pey-webhook-secret", "api-oauth-client-secret"]
+    worker = ["worker-mongo-uri", "kapso-api-key", "pey-api-key", "llm-api-key", "worker-oauth-client-secret", "worker-oauth-token-key"]
   }
 }
 
