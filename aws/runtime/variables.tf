@@ -66,6 +66,12 @@ variable "kapso_phone_number_id" {
   }
 }
 
+variable "signup" {
+  description = "Prospectos y alta sola (ADR 0017): cualquier número puede escribirle al bot y crear su cuenta."
+  type        = bool
+  default     = false
+}
+
 variable "business_chat_phone" {
   # Teléfonos e IDs: sensible para que el plan no los imprima en los logs públicos de Actions.
   sensitive = true
