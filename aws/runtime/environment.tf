@@ -17,6 +17,7 @@ locals {
     BUSINESS_OPERATOR_PHONES = join(",", var.operator_phones)
     BUSINESS_PUBLIC_ORIGIN   = local.foundation.public_origin
     KAPSO_PHONE_NUMBER_ID    = var.kapso_phone_number_id
+    BUSINESS_SIGNUP          = var.signup ? "on" : "off"
   }, var.template_test == null ? {} : { KAPSO_TEST_TO = var.template_test.recipient })
   api_env = merge(local.common_env, {
     API_PORT                   = "3000"
