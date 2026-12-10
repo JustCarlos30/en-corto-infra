@@ -17,10 +17,11 @@ resource "aws_lb_target_group" "api" {
   vpc_id               = data.aws_vpc.default.id
   deregistration_delay = 15
   # Chequeo del balanceador para enrutar solo a tareas sanas; no es una alarma.
+  # Cada 10 s y 2 sanos: una tarea nueva recibe tráfico en ~20 s, no en ~60 s.
   health_check {
     path                = "/health"
     matcher             = "200"
-    interval            = 30
+    interval            = 10
     timeout             = 5
     healthy_threshold   = 2
     unhealthy_threshold = 3

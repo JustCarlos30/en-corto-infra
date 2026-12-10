@@ -10,6 +10,11 @@ on:
       - '.github/workflows/infra.yml'
       - 'docs/aws.md'
 
+# Un push nuevo al mismo PR cancela la ejecución anterior.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
