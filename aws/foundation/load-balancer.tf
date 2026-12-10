@@ -33,6 +33,8 @@ locals {
   public_paths = {
     access = ["/acceso", "/acceso.js", "/acceso.css", "/health"]
     auth   = ["/auth/exchange", "/auth/me", "/auth/logout"]
+    # Panel web de pacientes y agenda; /panel/api/* exige la sesión de la operadora.
+    panel = ["/panel", "/panel.js", "/panel.css", "/panel/api/*"]
     # Conexiones OAuth de solo lectura (ADR 0015); exigen la sesión de la operadora.
     oauth    = ["/conectar", "/conectar.js", "/oauth/start", "/oauth/callback"]
     webhooks = ["/webhooks/kapso", "/webhooks/pey"]
