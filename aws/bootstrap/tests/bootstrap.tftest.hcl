@@ -34,7 +34,7 @@ run "one_github_environment_per_role" {
   }
   assert {
     condition = alltrue([
-      for key, environment in { images = "release-images", runtime = "release-runtime", site = "release-site" } :
+      for key, environment in { images = "release-images", runtime = "release-runtime", site = "release-site", plan = "infra-plan", infra = "release-infra" } :
       anytrue([
         for c in data.aws_iam_policy_document.github_trust[key].statement[0].condition :
         c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1 && contains(c.values, "repo:JustCarlos30/ya-cayo:environment:${environment}")
@@ -133,3 +133,19 @@ run "site_role_only_touches_the_landing" {
     error_message = "El rol del sitio solo escribe en el bucket de la landing."
   }
 }
+
+run "plan_role_is_read_only" {
+  command = plan
+  assert {
+    condition     = local.github_managed.plan == "arn:aws:iam::aws:policy/ReadOnlyAccess"
+    error_message = "El rol de plan es de solo lectura."
+  }
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.plan.statement :
+      s.effect == "Deny" && contains(s.actions, "secretsmanager:GetSecretValue")
+    ])
+    error_message = "El rol de plan nunca lee valores de secretos."
+  }
+}
+
