@@ -28,6 +28,9 @@ locals {
   worker_env = merge(local.common_env, { TEMPLATE_POLL_MS = "1000" }, var.payments == null ? {} : {
     KAPSO_TEMPLATE_RECORDATORIO           = var.payments.reminder_template
     KAPSO_TEMPLATE_LANGUAGE               = var.payments.template_language
+    PATIENT_FLOW                          = var.payments.patient_flow ? "on" : "off"
+    KAPSO_TEMPLATE_CITA                   = var.payments.appointment_template
+    KAPSO_TEMPLATE_CITA_RECORDATORIO      = var.payments.attendance_template
     KAPSO_MEDIA_HOSTS                     = join(",", var.payments.media_hosts)
     PAYMENT_RECEIVER_CLABE                = var.payments.receiver_clabe
     PAYMENT_RECEIVER_BANK_CODE            = var.payments.receiver_bank_code
