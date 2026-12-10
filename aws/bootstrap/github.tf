@@ -10,6 +10,14 @@ locals {
     images  = { environment = "release-images", policy = data.aws_iam_policy_document.images.json }
     runtime = { environment = "release-runtime", policy = data.aws_iam_policy_document.runtime.json }
     site    = { environment = "release-site", policy = data.aws_iam_policy_document.site.json }
+    # plan: solo lectura (PRs y revisión previa del release); nunca valores de secretos.
+    plan = { environment = "infra-plan", policy = data.aws_iam_policy_document.plan.json }
+    # infra: aplica foundation y site con los mismos límites que el operador infra.
+    infra = { environment = "release-infra", policy = data.aws_iam_policy_document.infra_admin.json }
+  }
+  github_managed = {
+    plan  = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+    infra = "arn:aws:iam::aws:policy/PowerUserAccess"
   }
 }
 
@@ -57,4 +65,27 @@ resource "aws_iam_role_policy" "github" {
   name     = each.key
   role     = aws_iam_role.github[each.key].id
   policy   = each.value.policy
+}
+
+resource "aws_iam_role_policy_attachment" "github" {
+  for_each   = local.github_managed
+  role       = aws_iam_role.github[each.key].name
+  policy_arn = each.value
+}
+
+# ReadOnlyAccess no incluye leer valores de secretos; se niega explícitamente
+# por si AWS lo cambia, igual que escribir el estado.
+data "aws_iam_policy_document" "plan" {
+  statement {
+    sid       = "NoSecretValues"
+    effect    = "Deny"
+    actions   = ["secretsmanager:GetSecretValue", "secretsmanager:BatchGetSecretValue", "ssm:GetParameter*", "kms:Decrypt"]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "NoStateWrites"
+    effect    = "Deny"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.state.arn}/*"]
+  }
 }
