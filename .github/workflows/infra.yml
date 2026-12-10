@@ -22,3 +22,36 @@ jobs:
           persist-credentials: false
       - run: bash scripts/setup-terraform.sh
       - run: bash scripts/aws/check.sh
+
+  # Plan de solo lectura contra la cuenta real; publica solo qué recursos
+  # cambian. Los PRs de forks no reciben credenciales (OIDC) y se omiten.
+  plan:
+    needs: validate
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: infra-plan
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/setup-terraform.sh
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: plan-${{ github.run_id }}
+      - run: bash scripts/aws/assert-temporary-credentials.sh
+      - name: Plan
+        env:
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          TF_STATE_PREFIX: ${{ vars.TF_STATE_PREFIX }}
+          STACK_NAME: ${{ vars.STACK_NAME }}
+        run: |
+          for stack in foundation site; do
+            bash scripts/aws/ci-infra-config.sh "$stack"
+            bash scripts/aws/plan-summary.sh "$stack"
+          done
+
