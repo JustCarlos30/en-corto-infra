@@ -5,8 +5,8 @@ locals {
   # se limitan a las operaciones usadas por cada servicio.
   permissions = {
     api = {
-      FIND              = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_patients", "oauth_requests", "oauth_connections"]
-      INSERT            = ["business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_events", "oauth_connections"]
+      FIND              = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_patients", "oauth_requests", "oauth_connections"]
+      INSERT            = ["business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_events", "payment_patients", "oauth_connections"]
       UPDATE            = ["business_auth_requests", "business_exchange_limits", "payment_patients", "oauth_requests", "oauth_connections"]
       CREATE_INDEX      = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "oauth_requests", "oauth_connections"]
       CREATE_COLLECTION = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "oauth_requests", "oauth_connections"]
