@@ -8,7 +8,7 @@ on:
       - '.github/workflows/release.yml'
       - '.terraform-version'
       - '.github/workflows/infra.yml'
-      - 'docs/aws.md'
+      - 'docs/tecnico/aws.md'
 
 # Un push nuevo al mismo PR cancela la ejecución anterior.
 concurrency:
