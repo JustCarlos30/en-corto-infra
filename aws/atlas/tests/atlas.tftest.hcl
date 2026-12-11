@@ -43,6 +43,18 @@ run "least_privilege_users" {
   }
 }
 
+run "panel_minimal_grants" {
+  command = plan
+  assert {
+    condition     = alltrue([for action in ["FIND", "UPDATE"] : contains(local.permissions.api[action], "business_memory")]) && !contains(local.permissions.api.INSERT, "business_memory")
+    error_message = "El panel lee y olvida la memoria del negocio, pero solo el worker agrega hechos."
+  }
+  assert {
+    condition     = contains(local.permissions.api.INSERT, "oauth_requests") && !contains(local.permissions.api.INSERT, "assistant_plans") && !contains(keys(local.permissions.api), "REMOVE")
+    error_message = "El panel emite solicitudes OAuth; nada más se agrega al API."
+  }
+}
+
 run "reject_short_passwords" {
   command = plan
   variables {
