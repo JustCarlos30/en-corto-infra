@@ -67,7 +67,7 @@ variable "kapso_phone_number_id" {
 }
 
 variable "signup" {
-  description = "Prospectos y alta sola (ADR 0017): cualquier número puede escribirle al bot y crear su cuenta."
+  description = "Alta por chat (ADR 0017): cualquier número puede escribirle al bot y crear su cuenta platicando con el agente de alta. No hay página /alta."
   type        = bool
   default     = false
 }
