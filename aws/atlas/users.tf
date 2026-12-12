@@ -9,20 +9,28 @@ locals {
   # hechos aprobados) y emite la solicitud OAuth de la sesión web (INSERT en
   # oauth_requests). Desconectar solo marca oauth_connections (UPDATE, que ya
   # tenía); la revocación la hace el worker, único con la llave privada.
+  #
+  # Entrar con Google (ADR 0020): el API abre y cierra el viaje a Google
+  # (web_login_requests: INSERT + UPDATE) y deja pendiente la vinculación
+  # (web_identities: INSERT + UPDATE para reemplazar la pendiente anterior).
+  # El worker emite el enlace de «Vincular Google» (INSERT en
+  # web_login_requests, sin leerlo) y confirma, rechaza o desvincula
+  # (web_identities: FIND + UPDATE, nunca INSERT). Nadie borra: las
+  # solicitudes y las vinculaciones terminadas se purgan por TTL.
   permissions = {
     api = {
-      FIND              = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_patients", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily"]
-      INSERT            = ["business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_events", "payment_patients", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox"]
-      UPDATE            = ["business_auth_requests", "business_exchange_limits", "payment_patients", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily"]
-      CREATE_INDEX      = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox"]
-      CREATE_COLLECTION = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox"]
+      FIND              = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_patients", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "web_login_requests", "web_identities"]
+      INSERT            = ["business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_events", "payment_patients", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox", "web_login_requests", "web_identities"]
+      UPDATE            = ["business_auth_requests", "business_exchange_limits", "payment_patients", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "web_login_requests", "web_identities"]
+      CREATE_INDEX      = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox", "web_login_requests", "web_identities"]
+      CREATE_COLLECTION = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox", "web_login_requests", "web_identities"]
     }
     worker = {
-      FIND              = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_requests", "oauth_connections", "accounts", "patient_inbox"]
-      INSERT            = ["tenant_template_jobs", "payment_charges", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_requests"]
-      UPDATE            = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_connections", "accounts", "patient_inbox"]
-      CREATE_INDEX      = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox"]
-      CREATE_COLLECTION = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox"]
+      FIND              = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_requests", "oauth_connections", "accounts", "patient_inbox", "web_identities"]
+      INSERT            = ["tenant_template_jobs", "payment_charges", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_requests", "web_login_requests"]
+      UPDATE            = ["tenant_template_jobs", "business_auth_requests", "operator_chat_commands", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_connections", "accounts", "patient_inbox", "web_identities"]
+      CREATE_INDEX      = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox", "web_login_requests", "web_identities"]
+      CREATE_COLLECTION = ["tenant_template_jobs", "business_auth_requests", "business_exchange_limits", "operator_chat_commands", "tenant_test_replies", "payment_charges", "payment_events", "payment_patients", "assistant_plans", "assistant_conversations", "business_memory", "oauth_requests", "oauth_connections", "accounts", "accounts_daily", "patient_inbox", "web_login_requests", "web_identities"]
     }
   }
 }

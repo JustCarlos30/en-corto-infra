@@ -55,6 +55,26 @@ run "panel_minimal_grants" {
   }
 }
 
+run "web_login_minimal_grants" {
+  command = plan
+  assert {
+    condition     = alltrue([for action in ["FIND", "INSERT", "UPDATE", "CREATE_INDEX", "CREATE_COLLECTION"] : contains(local.permissions.api[action], "web_login_requests") && contains(local.permissions.api[action], "web_identities")])
+    error_message = "El API abre el viaje a Google y deja pendiente la vinculación."
+  }
+  assert {
+    condition     = alltrue([for action in ["FIND", "UPDATE"] : contains(local.permissions.worker[action], "web_identities")]) && !contains(local.permissions.worker.INSERT, "web_identities")
+    error_message = "El worker confirma, rechaza o desvincula; nunca crea identidades."
+  }
+  assert {
+    condition     = contains(local.permissions.worker.INSERT, "web_login_requests") && !contains(local.permissions.worker.FIND, "web_login_requests") && !contains(local.permissions.worker.UPDATE, "web_login_requests")
+    error_message = "El worker solo emite enlaces de vinculación; no los lee ni los canjea."
+  }
+  assert {
+    condition     = alltrue([for service in values(local.permissions) : alltrue([for action in ["CREATE_INDEX", "CREATE_COLLECTION"] : contains(service[action], "web_login_requests") && contains(service[action], "web_identities")])])
+    error_message = "Ambos servicios preparan los índices de las colecciones de login web."
+  }
+}
+
 run "reject_short_passwords" {
   command = plan
   variables {

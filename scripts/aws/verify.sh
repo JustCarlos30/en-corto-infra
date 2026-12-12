@@ -17,7 +17,8 @@ check() {
   echo "${path}: ${actual} OK"
 }
 check /health 200
-check /acceso 200
+check /panel 200
+check /acceso 404
 check /auth/me 401
 check /templates 404
 echo 'HTTP verificado. Falta comprobar Entrar/Ayuda/Uso/Salir en WhatsApp.'

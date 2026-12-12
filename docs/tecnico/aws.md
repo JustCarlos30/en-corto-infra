@@ -16,7 +16,7 @@ Infraestructura mínima para correr la API y el worker en AWS con Atlas M0. Todo
 - **Región us-east-2 (Ohio).** La cuenta usa el modo de proyectos de AWS (Builder ID), cuya política de organización solo permite operar en la región del proyecto; en otras regiones hasta las lecturas se rechazan. IAM es global. Atlas sigue en `US_EAST_1` porque corre en la cuenta de MongoDB (~12 ms de latencia).
 
 - **Tráfico cerrado.**
-  - Entrada: solo HTTPS (443) al ALB; no hay puerto 80. El ALB reenvía únicamente las rutas públicas (`/health`, `/acceso`, `/acceso.js`, `/acceso.css`, `/auth/exchange`, `/auth/me`, `/auth/logout`, `/webhooks/kapso`, `/webhooks/pey`); cualquier otra recibe 404 sin tocar la app. Envía HSTS, descarta cabeceras inválidas y usa mitigación de desync estricta.
+  - Entrada: solo HTTPS (443) al ALB; no hay puerto 80. El ALB reenvía únicamente las rutas públicas (`/health`, `/vincular`, `/vincular.js`, `/portal.css`, `/auth/me`, `/auth/logout`, `/login/start`, `/login/callback`, `/panel*`, `/conectar*`, `/oauth/*`, `/alta*`, `/webhooks/kapso`, `/webhooks/pey`); cualquier otra recibe 404 sin tocar la app. Envía HSTS, descarta cabeceras inválidas y usa mitigación de desync estricta.
   - WAF delante del ALB: reputación de IP, entradas maliciosas conocidas y reglas comunes de AWS; límite por IP cada 5 minutos de 300 peticiones en el acceso (`access_rate_limit`) y 3000 en los webhooks (`webhook_rate_limit`).
   - Webhooks: el WAF bloquea en el borde cualquier petición a `/webhooks/kapso` que no sea POST con `x-webhook-signature`, y a `/webhooks/pey` que no sea POST con `webhook-id`, `webhook-timestamp` y `webhook-signature`. La firma en sí (HMAC, ventana de 5 minutos en pey) la verifica la app, porque requiere el secreto y el cuerpo exacto; no hace falta un API Gateway para eso.
   - Ataques de red masivos: AWS Shield Standard protege el ALB sin costo ni configuración.
@@ -113,7 +113,7 @@ El workflow **release** corre solo al mergear a `main` (salvo cambios de solo do
 
 1. **`infra-check`** (solo lectura): planea foundation y site y publica en el resumen del run **qué recursos cambian**, sin valores (el repo y sus logs son públicos).
 2. **`infra`**: solo si hubo cambios; los aplica con el rol `github-infra`.
-3. **`images`** publica las imágenes; **`runtime`** aplica runtime y corre `verify.sh` (`/health`, `/acceso`, `/auth/me`, `/templates`); **`site`** publica la landing.
+3. **`images`** publica las imágenes; **`runtime`** aplica runtime y corre `verify.sh` (`/health`, `/panel`, `/acceso` → 404, `/auth/me`, `/templates`); **`site`** publica la landing.
 
 En cada PR que toca `infra/`, el job `plan` de *infrastructure* publica el mismo resumen. **Bootstrap y Atlas siguen manuales:** bootstrap crea los roles de CI (no puede aplicarse a sí mismo) y Atlas necesita llaves de organización y contraseñas que no viven en GitHub. Si un cambio agrega permisos en [`users.tf`](../../infra/aws/atlas/users.tf), **aplica Atlas antes de mergear**: release no lo hace. Lo que dependa de esos permisos debe abrirse como opcional (el API y el worker lo apagan y avisan en el log) para que un orden equivocado no tumbe el servicio.
 

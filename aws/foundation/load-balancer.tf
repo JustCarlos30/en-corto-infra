@@ -32,8 +32,10 @@ locals {
   # Rutas públicas de la API. Lo demás (laboratorio preview, rutas inventadas)
   # recibe 404 en el balanceador sin llegar a la aplicación.
   public_paths = {
-    access = ["/acceso", "/acceso.js", "/acceso.css", "/health"]
-    auth   = ["/auth/exchange", "/auth/me", "/auth/logout"]
+    # Vincular Google (enlace de un uso desde WhatsApp) y el estilo del portal.
+    access = ["/vincular", "/vincular.js", "/portal.css", "/health"]
+    # Entrar con Google (ADR 0020) y la sesión web; ya no hay /acceso.
+    auth = ["/auth/me", "/auth/logout", "/login/start", "/login/callback"]
     # Panel web de pacientes y agenda; /panel/api/* exige la sesión de la operadora.
     panel = ["/panel", "/panel.js", "/panel.css", "/panel/api/*"]
     # Conexiones OAuth de solo lectura (ADR 0015); exigen la sesión de la operadora.

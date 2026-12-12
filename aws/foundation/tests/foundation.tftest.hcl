@@ -24,6 +24,14 @@ run "only_https_reaches_the_api" {
     error_message = "El laboratorio preview no se expone en la nube."
   }
   assert {
+    condition     = alltrue([for path in ["/login/start", "/login/callback", "/vincular", "/vincular.js", "/portal.css"] : contains(flatten(values(local.public_paths)), path)]) && !contains(flatten(values(local.public_paths)), "/acceso") && !contains(flatten(values(local.public_paths)), "/auth/exchange")
+    error_message = "Entrar con Google y Vincular Google se publican; el enlace mágico /acceso y su canje ya no (ADR 0020)."
+  }
+  assert {
+    condition     = alltrue([for paths in values(local.public_paths) : length(paths) <= 5])
+    error_message = "Una regla del ALB acepta a lo más cinco rutas."
+  }
+  assert {
     condition     = aws_vpc_security_group_ingress_rule.api_from_alb.from_port == 3000 && aws_vpc_security_group_ingress_rule.api_from_alb.cidr_ipv4 == null
     error_message = "La API solo acepta tráfico desde el balanceador."
   }
