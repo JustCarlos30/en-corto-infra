@@ -40,8 +40,7 @@ locals {
     panel = ["/panel", "/panel.js", "/panel.css", "/panel/api/*"]
     # Conexiones OAuth de solo lectura (ADR 0015); exigen la sesión de la operadora.
     oauth = ["/conectar", "/conectar.js", "/oauth/start", "/oauth/callback"]
-    # Alta sola con enlace de un solo uso (ADR 0017).
-    signup   = ["/alta", "/alta.js", "/alta.css", "/alta/cuenta"]
+    # El alta es solo por chat (ADR 0017): no hay rutas /alta.
     webhooks = ["/webhooks/kapso", "/webhooks/pey"]
   }
 }

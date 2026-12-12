@@ -28,6 +28,10 @@ run "only_https_reaches_the_api" {
     error_message = "Entrar con Google y Vincular Google se publican; el enlace mágico /acceso y su canje ya no (ADR 0020)."
   }
   assert {
+    condition     = length([for path in flatten(values(local.public_paths)) : path if startswith(path, "/alta")]) == 0
+    error_message = "El alta es solo por chat (ADR 0017): ninguna ruta /alta se publica."
+  }
+  assert {
     condition     = alltrue([for paths in values(local.public_paths) : length(paths) <= 5])
     error_message = "Una regla del ALB acepta a lo más cinco rutas."
   }
