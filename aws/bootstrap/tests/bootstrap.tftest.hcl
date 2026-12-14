@@ -48,6 +48,40 @@ run "one_github_environment_per_role" {
   }
 }
 
+run "split_repo_subjects" {
+  command = plan
+  variables {
+    github_subject_prefix = "repo:JustCarlos30@348852955/ya-cayo@1490056630"
+    github_environment_subjects = {
+      "release-site"   = "repo:JustCarlos30@348852955/en-corto-landing@1"
+      "release-images" = "repo:JustCarlos30@348852955/en-corto-backend@2"
+    }
+  }
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.github_trust["site"].statement[0].condition :
+      c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 2 &&
+      contains(c.values, "repo:JustCarlos30@348852955/en-corto-landing@1:environment:release-site") &&
+      contains(c.values, "repo:JustCarlos30@348852955/ya-cayo@1490056630:environment:release-site")
+    ])
+    error_message = "Durante la migración el rol site confía en el repo nuevo y en el original, solo desde release-site."
+  }
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.github_trust["runtime"].statement[0].condition :
+      c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1
+    ])
+    error_message = "Un environment sin repo nuevo sigue confiando solo en el original."
+  }
+  assert {
+    condition = !anytrue([
+      for c in data.aws_iam_policy_document.github_trust["images"].statement[0].condition :
+      c.variable == "token.actions.githubusercontent.com:sub" && contains(c.values, "repo:JustCarlos30@348852955/en-corto-landing@1:environment:release-images")
+    ])
+    error_message = "El repo de la landing nunca asume el rol de imágenes."
+  }
+}
+
 run "no_cross_permissions" {
   command = plan
   assert {

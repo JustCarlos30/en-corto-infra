@@ -1,0 +1,17 @@
+{
+  "name": "@encorto/infra",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "bash scripts/aws/check.sh",
+    "setup:tools": "bash scripts/setup-gitleaks.sh && bash scripts/setup-terraform.sh",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "19.6.0",
+    "@commitlint/config-conventional": "19.6.0",
+    "lefthook": "1.9.0"
+  }
+}

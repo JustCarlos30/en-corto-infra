@@ -11,7 +11,7 @@ bucket, prefix, region = os.environ['TF_STATE_BUCKET'], os.environ['TF_STATE_PRE
 for value, pattern in ((bucket, r'[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'), (prefix, r'[a-z0-9-]+(/[a-z0-9-]+)*'), (region, r'[a-z]{2}-[a-z]+-[0-9]')):
     if not re.fullmatch(pattern, value):
         raise SystemExit(f'Valor inválido: {value!r}')
-runtime = pathlib.Path('infra/aws/runtime')
+runtime = pathlib.Path('aws/runtime')
 (runtime / 'backend.tfbackend').write_text(
     f'bucket       = "{bucket}"\nkey          = "{prefix}/runtime.tfstate"\nregion       = "{region}"\nuse_lockfile = true\nencrypt      = true\n')
 tfvars = json.loads(os.environ['RUNTIME_TFVARS_JSON'])

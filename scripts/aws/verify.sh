@@ -2,7 +2,7 @@
 # Comprueba el contrato HTTP público tras desplegar runtime.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-origin=$(.tools/bin/terraform -chdir=infra/aws/runtime output -raw public_origin)
+origin=$(.tools/bin/terraform -chdir=aws/runtime output -raw public_origin)
 if [[ ! "$origin" =~ ^https://[a-z0-9.-]+$ ]]; then
   echo 'Origen público inválido.' >&2
   exit 1

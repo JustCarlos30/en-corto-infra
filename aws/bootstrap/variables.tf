@@ -39,6 +39,20 @@ variable "github_subject_prefix" {
   }
 }
 
+variable "github_environment_subjects" {
+  type        = map(string)
+  default     = {}
+  description = "Prefijo del claim sub (repo:dueño@ID/nombre@ID) del repo que además puede asumir el rol de cada environment. Mientras convivan, el repo de github_repository sigue confiado; quítalo al terminar la migración."
+  validation {
+    condition = alltrue([
+      for env, subject in var.github_environment_subjects :
+      contains(["release-images", "release-runtime", "release-site", "infra-plan", "release-infra"], env) &&
+      can(regex("^repo:[A-Za-z0-9-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?$", subject))
+    ])
+    error_message = "Llaves: environments conocidos; valores: repo:dueño/nombre o repo:dueño@ID/nombre@ID."
+  }
+}
+
 variable "operator_arns" {
   type        = list(string)
   description = "Identidades humanas que asumen los roles de operador: usuarios IAM (se exige MFA) o roles federados como SSO o AccountFullAccessRole."

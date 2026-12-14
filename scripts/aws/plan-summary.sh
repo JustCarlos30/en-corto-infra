@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 stack="${1:?Uso: plan-summary.sh foundation|site}"
-dir="infra/aws/$stack"
+dir="aws/$stack"
 tf=.tools/bin/terraform
 log="$(mktemp)"
 plan="$(mktemp)"

@@ -1,5 +1,4 @@
 # Hooks locales; `pnpm install` los instala vía `prepare`.
-# gitleaks: `pnpm setup:tools` lo instala en .tools/bin (misma versión que el CI).
 pre-commit:
   commands:
     gitleaks:
@@ -9,9 +8,9 @@ pre-commit:
           exit 1
         fi
         .tools/bin/gitleaks git --pre-commit --staged --config .gitleaks.toml --ignore-gitleaks-allow --redact=100 --no-banner
-    biome:
-      glob: "*.{js,mjs,cjs,ts,tsx,json}"
-      run: pnpm exec biome check --no-errors-on-unmatched {staged_files}
+    terraform-fmt:
+      glob: "*.{tf,tfvars,hcl}"
+      run: .tools/bin/terraform fmt -check {staged_files}
 
 commit-msg:
   commands:

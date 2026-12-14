@@ -3,9 +3,13 @@
 # desde su propio environment de GitHub, así que publicar imágenes no permite
 # desplegar, desplegar no permite publicar y la landing no toca el backend.
 locals {
-  account_id   = data.aws_caller_identity.current.account_id
-  github_oidc  = "token.actions.githubusercontent.com"
-  provider_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
+  account_id  = data.aws_caller_identity.current.account_id
+  github_oidc = "token.actions.githubusercontent.com"
+  # Repo por defecto (el monorepo original) y, por environment, el repo que lo
+  # posee tras partir en submodules (landing → release-site, backend →
+  # release-images, infra → infra-plan/release-infra/release-runtime).
+  github_default_subject = coalesce(var.github_subject_prefix, "repo:${var.github_repository}")
+  provider_arn           = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
   github_roles = {
     images  = { environment = "release-images", policy = data.aws_iam_policy_document.images.json }
     runtime = { environment = "release-runtime", policy = data.aws_iam_policy_document.runtime.json }
@@ -48,7 +52,10 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.github_oidc}:sub"
-      values   = ["${coalesce(var.github_subject_prefix, "repo:${var.github_repository}")}:environment:${each.value.environment}"]
+      values = distinct(compact([
+        "${local.github_default_subject}:environment:${each.value.environment}",
+        try("${var.github_environment_subjects[each.value.environment]}:environment:${each.value.environment}", null),
+      ]))
     }
   }
 }

@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: main
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: terraform
+    directories: [/aws/bootstrap, /aws/foundation, /aws/atlas, /aws/runtime, /aws/site]
+    target-branch: main
+    schedule: { interval: weekly }

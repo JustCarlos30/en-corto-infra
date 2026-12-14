@@ -2,14 +2,14 @@
 
 > 🛠️ **Referencia técnica** · [Índice técnico](README.md) · Explicación sin tecnicismos: [guía](../guia/05-arquitectura.md)
 
-Infraestructura mínima para correr la API y el worker en AWS con Atlas M0. Todo vive en [`infra/aws`](../../infra/aws) en cuatro capas que se aplican en orden; cada una guarda su estado en S3.
+Infraestructura mínima para correr la API y el worker en AWS con Atlas M0. Todo vive en [`aws`](../../aws) en cuatro capas que se aplican en orden; cada una guarda su estado en S3.
 
 | Capa | Qué crea |
 | --- | --- |
-| [`bootstrap`](../../infra/aws/bootstrap) | Bucket S3 del estado (versionado, cifrado, sin acceso público, bloqueo con `use_lockfile`), proveedor OIDC de GitHub y los roles IAM de CI y de operador. |
-| [`foundation`](../../infra/aws/foundation) | ECR (un repositorio por servicio, etiquetas inmutables), Secrets Manager (solo contenedores), rol de ejecución por servicio, clúster ECS, logs (14 días), ALB con HTTPS, certificado ACM y alias en Route 53. |
-| [`atlas`](../../infra/aws/atlas) | Clúster M0 respaldado en AWS, un usuario y rol mínimo por servicio, y la URI de cada uno escrita en su secreto sin quedar en el estado. |
-| [`runtime`](../../infra/aws/runtime) | Definiciones de tarea y servicios ECS Fargate de API y worker, con imágenes fijadas por digest. |
+| [`bootstrap`](../../aws/bootstrap) | Bucket S3 del estado (versionado, cifrado, sin acceso público, bloqueo con `use_lockfile`), proveedor OIDC de GitHub y los roles IAM de CI y de operador. |
+| [`foundation`](../../aws/foundation) | ECR (un repositorio por servicio, etiquetas inmutables), Secrets Manager (solo contenedores), rol de ejecución por servicio, clúster ECS, logs (14 días), ALB con HTTPS, certificado ACM y alias en Route 53. |
+| [`atlas`](../../aws/atlas) | Clúster M0 respaldado en AWS, un usuario y rol mínimo por servicio, y la URI de cada uno escrita en su secreto sin quedar en el estado. |
+| [`runtime`](../../aws/runtime) | Definiciones de tarea y servicios ECS Fargate de API y worker, con imágenes fijadas por digest. |
 
 ## Decisiones
 
@@ -92,21 +92,21 @@ Copia cada `*.example` sin el sufijo y rellénalo; esos archivos están ignorado
 ```sh
 tf=.tools/bin/terraform
 # Una vez, como administrador con MFA: estado, OIDC y roles.
-$tf -chdir=infra/aws/bootstrap init && $tf -chdir=infra/aws/bootstrap apply
+$tf -chdir=aws/bootstrap init && $tf -chdir=aws/bootstrap apply
 
 # Terraform no sabe asumir un rol desde una sesión de `aws login`;
 # scripts/aws/as.sh deja que la CLI resuelva el perfil y le pasa las
 # credenciales temporales: scripts/aws/as.sh encorto-infra <comando>.
 
 for stack in foundation atlas runtime site; do
-  scripts/aws/as.sh encorto-infra $tf -chdir=infra/aws/$stack init -backend-config=backend.tfbackend
+  scripts/aws/as.sh encorto-infra $tf -chdir=aws/$stack init -backend-config=backend.tfbackend
 done
 
-scripts/aws/as.sh encorto-infra $tf -chdir=infra/aws/foundation apply   # con dominio, espera a ACM
+scripts/aws/as.sh encorto-infra $tf -chdir=aws/foundation apply   # con dominio, espera a ACM
 # Con AWS_PROFILE=encorto-secrets: carga los secretos de Kapso, pey y LLM.
 export TF_VAR_mongo_passwords='{"api":"…","worker":"…"}'
-$tf -chdir=infra/aws/atlas apply
-scripts/aws/as.sh encorto-infra $tf -chdir=infra/aws/site apply      # landing: bucket privado + CloudFront
+$tf -chdir=aws/atlas apply
+scripts/aws/as.sh encorto-infra $tf -chdir=aws/site apply      # landing: bucket privado + CloudFront
 ```
 
 El workflow **release** corre solo al mergear a `main` (salvo cambios de solo documentación) y también a mano (Actions → release → Run workflow). Cada job pide tu aprobación en su environment:
@@ -115,7 +115,7 @@ El workflow **release** corre solo al mergear a `main` (salvo cambios de solo do
 2. **`infra`**: solo si hubo cambios; los aplica con el rol `github-infra`.
 3. **`images`** publica las imágenes; **`runtime`** aplica runtime y corre `verify.sh` (`/health`, `/panel`, `/acceso` y `/alta` → 404, `/auth/me`, `/templates`); **`site`** publica la landing.
 
-En cada PR que toca `infra/`, el job `plan` de *infrastructure* publica el mismo resumen. **Bootstrap y Atlas siguen manuales:** bootstrap crea los roles de CI (no puede aplicarse a sí mismo) y Atlas necesita llaves de organización y contraseñas que no viven en GitHub. Si un cambio agrega permisos en [`users.tf`](../../infra/aws/atlas/users.tf), **aplica Atlas antes de mergear**: release no lo hace. Lo que dependa de esos permisos debe abrirse como opcional (el API y el worker lo apagan y avisan en el log) para que un orden equivocado no tumbe el servicio.
+En cada PR que toca `infra/`, el job `plan` de *infrastructure* publica el mismo resumen. **Bootstrap y Atlas siguen manuales:** bootstrap crea los roles de CI (no puede aplicarse a sí mismo) y Atlas necesita llaves de organización y contraseñas que no viven en GitHub. Si un cambio agrega permisos en [`users.tf`](../../aws/atlas/users.tf), **aplica Atlas antes de mergear**: release no lo hace. Lo que dependa de esos permisos debe abrirse como opcional (el API y el worker lo apagan y avisan en el log) para que un orden equivocado no tumbe el servicio.
 
 El worker se despliega con `minimum_healthy_percent = 0`: unos segundos sin worker mientras arranca la versión nueva. Es aceptable porque procesa colas en Mongo; nada se pierde, solo se atrasa.
 
@@ -126,12 +126,12 @@ Después configura en Kapso y pey los webhooks hacia `https://<dominio>/webhooks
 ## Operar
 
 - **Atlas M0 solo acepta SCRAM-SHA-1.** La URI no fija `authMechanism`; el driver lo negocia. Forzar `SCRAM-SHA-256` da `AtlasError 8000 bad auth` aunque la contraseña sea correcta.
-- **Rotar las contraseñas de Mongo:** sube `credential_revision` en `infra/aws/atlas/terraform.tfvars`, aplica con un `TF_VAR_mongo_passwords` nuevo y reinicia los servicios con `aws ecs update-service --force-new-deployment`.
+- **Rotar las contraseñas de Mongo:** sube `credential_revision` en `aws/atlas/terraform.tfvars`, aplica con un `TF_VAR_mongo_passwords` nuevo y reinicia los servicios con `aws ecs update-service --force-new-deployment`.
 
 - **`Not authorized to perform sts:AssumeRoleWithWebIdentity` en el release:** GitHub usa sujetos inmutables por defecto (`repo:dueño@ID/nombre@ID:…`). Consulta el prefijo con `gh api repos/<dueño>/<nombre>/actions/oidc/customization/sub` (`sub_claim_prefix`), ponlo en `github_subject_prefix` del bootstrap y vuelve a aplicarlo.
 
 - **Errores `lookup …: i/o timeout` en Terraform:** el resolvedor propio de Go a veces falla con routers que anuncian DNS IPv4 e IPv6. Usa el del sistema: `GODEBUG=netdns=cgo` (en fish, `set -x GODEBUG netdns=cgo`).
-- **Clúster de Atlas creado pero ausente del estado** (la creación se cortó a medias): impórtalo antes de reintentar, o Atlas rechazará el nombre duplicado: `terraform -chdir=infra/aws/atlas import mongodbatlas_advanced_cluster.test <project_id>-encorto-test`.
+- **Clúster de Atlas creado pero ausente del estado** (la creación se cortó a medias): impórtalo antes de reintentar, o Atlas rechazará el nombre duplicado: `terraform -chdir=aws/atlas import mongodbatlas_advanced_cluster.test <project_id>-encorto-test`.
 
 - **Nueva versión:** workflow release. ECS reemplaza las tareas; si la nueva no queda sana, el circuit breaker revierte.
 - **Pausar el worker:** `worker_instances = 0`. **Apagar la API:** `api_instances = 0` (los webhooks fallarán).
