@@ -34,7 +34,7 @@ run "one_github_environment_per_role" {
   }
   assert {
     condition = alltrue([
-      for key, environment in { images = "release-images", runtime = "release-runtime", site = "release-site", plan = "infra-plan", infra = "release-infra" } :
+      for key, environment in { images = "release-images", runtime = "release-runtime", site = "release-site", dashboard = "release-dashboard", plan = "infra-plan", infra = "release-infra" } :
       anytrue([
         for c in data.aws_iam_policy_document.github_trust[key].statement[0].condition :
         c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1 && contains(c.values, "repo:JustCarlos30/ya-cayo:environment:${environment}")
@@ -98,7 +98,7 @@ run "nobody_reads_secret_values" {
   command = plan
   assert {
     condition = !anytrue(flatten([
-      for doc in [data.aws_iam_policy_document.images, data.aws_iam_policy_document.runtime, data.aws_iam_policy_document.site, data.aws_iam_policy_document.secrets_writer] :
+      for doc in [data.aws_iam_policy_document.images, data.aws_iam_policy_document.runtime, data.aws_iam_policy_document.site, data.aws_iam_policy_document.dashboard, data.aws_iam_policy_document.secrets_writer] :
       [for s in doc.statement : contains(s.actions, "secretsmanager:GetSecretValue")]
     ]))
     error_message = "Ni CI ni el operador de secretos pueden leer valores."
@@ -183,3 +183,62 @@ run "plan_role_is_read_only" {
   }
 }
 
+
+run "dashboard_role_only_touches_the_dashboard" {
+  command = plan
+  variables {
+    github_subject_prefix = "repo:JustCarlos30@348852955/en-corto-infra@1"
+    github_environment_subjects = {
+      "release-dashboard" = "repo:JustCarlos30@348852955/en-corto-dashboard@1496766649"
+    }
+  }
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.github_trust["dashboard"].statement[0].condition :
+      c.variable == "token.actions.githubusercontent.com:sub" &&
+      contains(c.values, "repo:JustCarlos30@348852955/en-corto-dashboard@1496766649:environment:release-dashboard")
+    ])
+    error_message = "El repo del dashboard asume su rol solo desde release-dashboard."
+  }
+  assert {
+    condition = !anytrue(flatten([
+      for key in ["images", "runtime", "site", "plan", "infra"] : [
+        for c in data.aws_iam_policy_document.github_trust[key].statement[0].condition :
+        anytrue([for v in c.values : strcontains(v, "en-corto-dashboard")])
+      ]
+    ]))
+    error_message = "El repo del dashboard no asume ningún otro rol."
+  }
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.dashboard.statement : alltrue([
+        for a in s.actions : contains(["s3:ListBucket", "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"], a)
+      ])
+    ])
+    error_message = "El rol del dashboard solo sincroniza su bucket e invalida la caché."
+  }
+  assert {
+    condition = alltrue(flatten([
+      for s in data.aws_iam_policy_document.dashboard.statement : [
+        for r in s.resources : r == "arn:aws:s3:::encorto-test-dashboard-123456789012" || r == "arn:aws:s3:::encorto-test-dashboard-123456789012/app/*" || startswith(r, "arn:aws:cloudfront::123456789012:distribution/")
+      ]
+    ]))
+    error_message = "El rol del dashboard solo escribe en el bucket del dashboard, bajo app/."
+  }
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.dashboard.statement :
+      anytrue([for c in s.condition : c.variable == "aws:ResourceTag/Dashboard" && contains(c.values, "encorto-test")])
+      if contains(s.actions, "cloudfront:CreateInvalidation")
+    ])
+    error_message = "Solo invalida la distribución etiquetada para el dashboard."
+  }
+}
+
+run "reject_unknown_environment" {
+  command = plan
+  variables {
+    github_environment_subjects = { "release-everything" = "repo:JustCarlos30/otro" }
+  }
+  expect_failures = [var.github_environment_subjects]
+}

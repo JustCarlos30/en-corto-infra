@@ -91,3 +91,35 @@ data "aws_iam_policy_document" "site" {
     resources = ["arn:aws:cloudfront::${local.account_id}:distribution/*"]
   }
 }
+
+# dashboard: solo sincronizar el build en su bucket (foundation, prefijo app/) e
+# invalidar la caché de la distribución que lo sirve, que es la misma de la API.
+# IAM no puede limitar las rutas de una invalidación: el script de publicación
+# invalida solo /app/*, y aunque invalidara todo, la API no se cachea. La
+# distribución se elige por la etiqueta Dashboard que le pone foundation.
+locals {
+  dashboard_bucket = "arn:aws:s3:::${var.name}-dashboard-${local.account_id}"
+}
+
+data "aws_iam_policy_document" "dashboard" {
+  statement {
+    sid       = "ListDashboard"
+    actions   = ["s3:ListBucket"]
+    resources = [local.dashboard_bucket]
+  }
+  statement {
+    sid       = "SyncDashboard"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["${local.dashboard_bucket}/app/*"]
+  }
+  statement {
+    sid       = "InvalidateDashboard"
+    actions   = ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"]
+    resources = ["arn:aws:cloudfront::${local.account_id}:distribution/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Dashboard"
+      values   = [var.name]
+    }
+  }
+}
