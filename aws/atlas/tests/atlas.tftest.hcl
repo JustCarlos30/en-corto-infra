@@ -50,8 +50,28 @@ run "panel_minimal_grants" {
     error_message = "El panel lee y olvida la memoria del negocio, pero solo el worker agrega hechos."
   }
   assert {
-    condition     = contains(local.permissions.api.INSERT, "oauth_requests") && !contains(local.permissions.api.INSERT, "assistant_plans") && !contains(keys(local.permissions.api), "REMOVE")
-    error_message = "El panel emite solicitudes OAuth; nada más se agrega al API."
+    condition     = contains(local.permissions.api.INSERT, "oauth_requests") && !contains(local.permissions.api.INSERT, "payment_charges") && !contains(local.permissions.api.UPDATE, "payment_charges") && !contains(keys(local.permissions.api), "REMOVE")
+    error_message = "El panel emite solicitudes OAuth; el API nunca escribe cobros."
+  }
+}
+
+run "api_v1_grants" {
+  command = plan
+  assert {
+    condition     = alltrue([for c in ["app_sessions", "app_otp", "app_rate_limits", "app_devices", "app_notification_preferences", "chat_messages", "app_counters"] : alltrue([for a in ["FIND", "INSERT", "UPDATE"] : contains(local.permissions.api[a], c)])])
+    error_message = "El API guarda sesiones, códigos, topes, dispositivos, preferencias y chat de la app."
+  }
+  assert {
+    condition     = alltrue([for a in ["FIND", "INSERT"] : contains(local.permissions.api[a], "app_events") && contains(local.permissions.api[a], "app_charge_requests")]) && !contains(local.permissions.api.UPDATE, "app_events") && !contains(local.permissions.api.UPDATE, "app_charge_requests")
+    error_message = "El API publica eventos y pide cancelaciones; solo el worker los reclama."
+  }
+  assert {
+    condition     = alltrue([for a in ["FIND", "INSERT", "UPDATE"] : contains(local.permissions.api[a], "assistant_plans")]) && !contains(local.permissions.api.FIND, "assistant_conversations")
+    error_message = "El API crea, aprueba y rechaza planes; no lee conversaciones del asistente."
+  }
+  assert {
+    condition     = alltrue([for c in ["app_otp", "app_events", "app_devices", "app_charge_requests", "chat_messages"] : contains(local.permissions.worker.FIND, c) && contains(local.permissions.worker.UPDATE, c)]) && contains(local.permissions.worker.FIND, "app_sessions") && !contains(local.permissions.worker.UPDATE, "app_sessions") && !contains(local.permissions.worker.INSERT, "app_devices")
+    error_message = "El worker manda códigos, reclama eventos y cancelaciones, invalida tokens y solo lee sesiones."
   }
 }
 
