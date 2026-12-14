@@ -4,7 +4,8 @@ override_data {
   target = data.terraform_remote_state.foundation
   values = {
     outputs = {
-      public_origin = "https://api.encorto.example"
+      public_origin    = "https://api.encorto.example"
+      trust_proxy_hops = 2
       image_repositories = {
         api    = "123456789012.dkr.ecr.us-east-2.amazonaws.com/encorto-test/api"
         worker = "123456789012.dkr.ecr.us-east-2.amazonaws.com/encorto-test/worker"
@@ -29,6 +30,10 @@ override_data {
         api-oauth-client-secret    = "arn:aws:secretsmanager:us-east-2:123456789012:secret:api-oauth"
         worker-oauth-client-secret = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-oauth"
         worker-oauth-token-key     = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-oauth-key"
+        api-app-otp-secret         = "arn:aws:secretsmanager:us-east-2:123456789012:secret:api-app-otp"
+        worker-app-otp-secret      = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-app-otp"
+        api-app-rate-secret        = "arn:aws:secretsmanager:us-east-2:123456789012:secret:api-app-rate"
+        worker-expo-access-token   = "arn:aws:secretsmanager:us-east-2:123456789012:secret:worker-expo"
       }
     }
   }
@@ -166,4 +171,113 @@ run "reject_foreign_oauth_client" {
     oauth = { client_id = "evil.example.com", token_public_key = "MCowBQYDK2VuAyEAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=" }
   }
   expect_failures = [var.oauth]
+}
+
+run "api_v1_off_by_default" {
+  command = plan
+  assert {
+    condition     = local.api_env.API_V1 == "off" && local.worker_env.API_V1 == "off"
+    error_message = "La API v1 queda apagada (explícita) hasta encenderla."
+  }
+  assert {
+    condition     = !contains(keys(local.api_secrets), "APP_OTP_SECRET") && !contains(keys(local.worker_secrets), "APP_OTP_SECRET") && !contains(keys(local.worker_secrets), "EXPO_ACCESS_TOKEN")
+    error_message = "Apagada, ninguna tarea referencia los secretos de v1 (pueden no tener valor aún)."
+  }
+  assert {
+    condition     = !contains(keys(local.api_env), "APP_EVENTS_POLL_MS") && !contains(keys(local.api_env), "API_CORS_ORIGINS")
+    error_message = "Apagada, no se definen variables que el backend no lee."
+  }
+  assert {
+    condition     = local.worker_env.BANK_REGISTRATION == "off" && local.worker_env.BANK_ROUTING == "off"
+    error_message = "El registro y el ruteo de CLABE quedan apagados por omisión."
+  }
+  assert {
+    condition     = local.api_env.TRUST_PROXY_HOPS == "2"
+    error_message = "Sin dominio la API confía en CloudFront + ALB (output de foundation)."
+  }
+}
+
+run "api_v1_on" {
+  command = plan
+  variables {
+    api_v1                 = "on"
+    kapso_template_otp     = "codigo_app"
+    kapso_template_ya_cayo = "ya_cayo"
+  }
+  assert {
+    condition     = local.api_secrets.APP_OTP_SECRET == "api-app-otp-secret" && local.worker_secrets.APP_OTP_SECRET == "worker-app-otp-secret"
+    error_message = "API y worker leen el secreto del código, cada uno de su propio contenedor."
+  }
+  assert {
+    condition     = local.api_secrets.APP_RATE_SECRET == "api-app-rate-secret" && !contains(keys(local.worker_secrets), "APP_RATE_SECRET")
+    error_message = "La sal de los topes por IP es solo de la API."
+  }
+  assert {
+    condition     = !contains(keys(local.worker_secrets), "EXPO_ACCESS_TOKEN") && !contains(keys(local.api_secrets), "EXPO_ACCESS_TOKEN")
+    error_message = "Sin expo_access_token no se referencia el token de Expo."
+  }
+  assert {
+    condition     = local.api_env.KAPSO_TEMPLATE_OTP == "codigo_app" && local.worker_env.KAPSO_TEMPLATE_OTP == "codigo_app" && local.worker_env.KAPSO_TEMPLATE_YA_CAYO == "ya_cayo" && !contains(keys(local.api_env), "KAPSO_TEMPLATE_YA_CAYO")
+    error_message = "La plantilla del código va a ambos; «¡Ya cayó!» solo al worker."
+  }
+  assert {
+    condition     = local.api_env.APP_EVENTS_POLL_MS == "1000" && local.worker_env.APP_PUSH_POLL_MS == "2000" && !contains(keys(local.api_env), "API_CORS_ORIGINS")
+    error_message = "Sondeos por omisión y sin CORS: el dashboard es del mismo origen y la app es nativa."
+  }
+  assert {
+    condition = anytrue([
+      for s in jsondecode(aws_ecs_task_definition.runtime["api"].container_definitions)[0].secrets :
+      s.name == "APP_OTP_SECRET" && s.valueFrom == "arn:aws:secretsmanager:us-east-2:123456789012:secret:api-app-otp"
+    ])
+    error_message = "El secreto llega a la tarea como referencia a Secrets Manager, nunca como valor."
+  }
+}
+
+run "api_v1_optional_secrets" {
+  command = plan
+  variables {
+    api_v1            = "on"
+    app_rate_secret   = false
+    expo_access_token = true
+    api_cors_origins  = ["https://panel.encorto.example"]
+    trust_proxy_hops  = 1
+  }
+  assert {
+    condition     = !contains(keys(local.api_secrets), "APP_RATE_SECRET") && local.worker_secrets.EXPO_ACCESS_TOKEN == "worker-expo-access-token"
+    error_message = "Los secretos opcionales siguen a sus banderas."
+  }
+  assert {
+    condition     = local.api_env.API_CORS_ORIGINS == "https://panel.encorto.example" && local.api_env.TRUST_PROXY_HOPS == "1"
+    error_message = "CORS y saltos explícitos ganan sobre los valores por omisión."
+  }
+}
+
+run "reject_unknown_api_v1" {
+  command = plan
+  variables { api_v1 = "true" }
+  expect_failures = [var.api_v1]
+}
+
+run "reject_insecure_cors_origin" {
+  command = plan
+  variables { api_cors_origins = ["http://panel.encorto.example", "https://x.example/ruta"] }
+  expect_failures = [var.api_cors_origins]
+}
+
+run "reject_pey_bank_registration_without_payments" {
+  command = plan
+  variables { bank_registration = "pey" }
+  expect_failures = [var.bank_registration]
+}
+
+run "reject_bank_routing_without_registration" {
+  command = plan
+  variables { bank_routing = "on" }
+  expect_failures = [var.bank_routing]
+}
+
+run "reject_too_many_proxy_hops" {
+  command = plan
+  variables { trust_proxy_hops = 6 }
+  expect_failures = [var.trust_proxy_hops]
 }

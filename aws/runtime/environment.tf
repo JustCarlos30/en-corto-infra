@@ -10,6 +10,24 @@ locals {
     OAUTH_GOOGLE_CLIENT_ID = var.oauth.client_id
     OAUTH_TOKEN_PUBLIC_KEY = var.oauth.token_public_key
   }
+  # API v1 (backend docs/api/DECISIONS.md). API_V1 va siempre explícita; el resto
+  # solo con on, porque con off el backend no lee ninguna.
+  api_v1 = var.api_v1 == "on"
+  # Cada proxy delante de la API agrega a X-Forwarded-For la IP de quien le
+  # habló: CloudFront la del visitante y el ALB la de CloudFront (el WAF no es
+  # proxy). Con 2 saltos la API toma la entrada que puso CloudFront; lo que el
+  # cliente escriba a la izquierda nunca cuenta. Si el estado de foundation aún
+  # no tiene el output, 1 es lo seguro: con dominio, 2 tomaría una entrada que
+  # controla el cliente; sin dominio, 1 solo agrupa por IP de CloudFront.
+  trust_proxy_hops = coalesce(var.trust_proxy_hops, try(local.foundation.trust_proxy_hops, 1))
+  v1_common_env    = local.api_v1 && var.kapso_template_otp != "" ? { KAPSO_TEMPLATE_OTP = var.kapso_template_otp } : {}
+  v1_api_env = local.api_v1 ? merge(local.v1_common_env, {
+    APP_EVENTS_POLL_MS = tostring(var.app_events_poll_ms)
+  }, length(var.api_cors_origins) == 0 ? {} : { API_CORS_ORIGINS = join(",", var.api_cors_origins) }) : {}
+  v1_worker_env = local.api_v1 ? merge(local.v1_common_env, {
+    APP_PUSH_POLL_MS = tostring(var.app_push_poll_ms)
+  }, var.kapso_template_ya_cayo == "" ? {} : { KAPSO_TEMPLATE_YA_CAYO = var.kapso_template_ya_cayo }) : {}
+
   common_env = merge(local.payments_env, local.oauth_env, {
     NODE_ENV                 = "production"
     TEMPLATE_TEST_MODE       = "live"
@@ -18,14 +36,20 @@ locals {
     BUSINESS_PUBLIC_ORIGIN   = local.foundation.public_origin
     KAPSO_PHONE_NUMBER_ID    = var.kapso_phone_number_id
     BUSINESS_SIGNUP          = var.signup ? "on" : "off"
+    API_V1                   = var.api_v1
   }, var.template_test == null ? {} : { KAPSO_TEST_TO = var.template_test.recipient })
-  api_env = merge(local.common_env, {
+  api_env = merge(local.common_env, local.v1_api_env, {
     API_PORT                   = "3000"
     BUSINESS_CHAT_PHONE        = var.business_chat_phone
     AUTH_EXCHANGE_PER_PEER     = "10"
     AUTH_EXCHANGE_PER_BUSINESS = "60"
+    TRUST_PROXY_HOPS           = tostring(local.trust_proxy_hops)
   })
-  worker_env = merge(local.common_env, { TEMPLATE_POLL_MS = "1000" }, var.payments == null ? {} : {
+  worker_env = merge(local.common_env, local.v1_worker_env, {
+    TEMPLATE_POLL_MS  = "1000"
+    BANK_REGISTRATION = var.bank_registration
+    BANK_ROUTING      = var.bank_routing
+    }, var.payments == null ? {} : {
     KAPSO_TEMPLATE_RECORDATORIO           = var.payments.reminder_template
     KAPSO_TEMPLATE_LANGUAGE               = var.payments.template_language
     PATIENT_FLOW                          = var.payments.patient_flow ? "on" : "off"
@@ -48,7 +72,10 @@ locals {
     MONGO_URI            = "api-mongo-uri"
     KAPSO_WEBHOOK_SECRET = "kapso-webhook-secret"
     }, var.payments == null ? {} : { PEY_WEBHOOK_SECRET = "pey-webhook-secret" },
-  var.oauth == null ? {} : { OAUTH_GOOGLE_CLIENT_SECRET = "api-oauth-client-secret" })
+    var.oauth == null ? {} : { OAUTH_GOOGLE_CLIENT_SECRET = "api-oauth-client-secret" },
+    # Solo con v1: ECS no arranca una tarea que referencie un secreto sin valor.
+    local.api_v1 ? { APP_OTP_SECRET = "api-app-otp-secret" } : {},
+  local.api_v1 && var.app_rate_secret ? { APP_RATE_SECRET = "api-app-rate-secret" } : {})
   worker_secrets = merge({
     MONGO_URI     = "worker-mongo-uri"
     KAPSO_API_KEY = "kapso-api-key"
@@ -57,5 +84,7 @@ locals {
     var.oauth == null ? {} : {
       OAUTH_GOOGLE_CLIENT_SECRET = "worker-oauth-client-secret"
       OAUTH_TOKEN_PRIVATE_KEY    = "worker-oauth-token-key"
-  })
+    },
+    local.api_v1 ? { APP_OTP_SECRET = "worker-app-otp-secret" } : {},
+  local.api_v1 && var.expo_access_token ? { EXPO_ACCESS_TOKEN = "worker-expo-access-token" } : {})
 }

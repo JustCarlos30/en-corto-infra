@@ -181,3 +181,107 @@ variable "oauth" {
     error_message = "Indica el client ID de Google y la llave pública X25519 en base64 DER."
   }
 }
+
+# --- API v1: app móvil y dashboard (backend docs/api/DECISIONS.md) ---
+
+variable "api_v1" {
+  description = "on monta /v1 y sus tareas del worker. Antes de encenderla: roles de Atlas, migración de teléfonos y valores de los secretos (docs/tecnico/aws.md, «Encender la API v1»)."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = contains(["on", "off"], var.api_v1)
+    error_message = "api_v1 es on u off."
+  }
+}
+
+variable "app_rate_secret" {
+  description = "Con api_v1 = on, la API lee APP_RATE_SECRET de api-app-rate-secret (sal de los topes por IP). false usa KAPSO_WEBHOOK_SECRET, como /auth/exchange."
+  type        = bool
+  default     = true
+}
+
+variable "expo_access_token" {
+  description = "Con api_v1 = on, el worker lee EXPO_ACCESS_TOKEN de worker-expo-access-token (push con seguridad mejorada de Expo). false manda push sin token."
+  type        = bool
+  default     = false
+}
+
+variable "api_cors_origins" {
+  description = "Orígenes exactos con CORS en /v1. Vacío: el dashboard se sirve en el mismo origen (/app/) y la app móvil es nativa, ninguno lo necesita."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for origin in var.api_cors_origins : can(regex("^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$", origin))])
+    error_message = "Cada origen es https://host[:puerto], sin ruta ni barra final."
+  }
+}
+
+variable "kapso_template_otp" {
+  description = "Plantilla de autenticación de WhatsApp aprobada por Meta para el código de la app. Vacía: POST /v1/auth/otp responde 503."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[a-z0-9_]{0,512}$", var.kapso_template_otp))
+    error_message = "Nombre de plantilla: minúsculas, dígitos y _."
+  }
+}
+
+variable "kapso_template_ya_cayo" {
+  description = "Plantilla aprobada de «¡Ya cayó!» fuera de la sesión de WhatsApp; opcional."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[a-z0-9_]{0,512}$", var.kapso_template_ya_cayo))
+    error_message = "Nombre de plantilla: minúsculas, dígitos y _."
+  }
+}
+
+variable "app_events_poll_ms" {
+  description = "Cada cuánto sondea la API el outbox de /v1/events."
+  type        = number
+  default     = 1000
+  validation {
+    condition     = var.app_events_poll_ms == floor(var.app_events_poll_ms) && var.app_events_poll_ms >= 200 && var.app_events_poll_ms <= 60000
+    error_message = "Entero entre 200 y 60000 ms."
+  }
+}
+
+variable "app_push_poll_ms" {
+  description = "Cada cuánto busca el worker eventos para mandar push."
+  type        = number
+  default     = 2000
+  validation {
+    condition     = var.app_push_poll_ms == floor(var.app_push_poll_ms) && var.app_push_poll_ms >= 200 && var.app_push_poll_ms <= 60000
+    error_message = "Entero entre 200 y 60000 ms."
+  }
+}
+
+variable "bank_registration" {
+  description = "Registro de la CLABE de cada consultorio en pey: off, manual o pey (pey requiere payments, que da PEY_API_KEY al worker)."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = contains(["off", "manual", "pey"], var.bank_registration) && (var.bank_registration != "pey" || var.payments != null)
+    error_message = "Usa off, manual o pey; pey requiere payments."
+  }
+}
+
+variable "bank_routing" {
+  description = "on cobra a la CLABE propia ya activa del consultorio; requiere bank_registration distinto de off."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = contains(["off", "on"], var.bank_routing) && (var.bank_routing == "off" || var.bank_registration != "off")
+    error_message = "Usa on u off; on requiere bank_registration manual o pey."
+  }
+}
+
+variable "trust_proxy_hops" {
+  description = "Proxies que agregan X-Forwarded-For delante de la API. null usa el output trust_proxy_hops de foundation (2: CloudFront + ALB; 1: solo ALB con dominio)."
+  type        = number
+  default     = null
+  validation {
+    condition     = var.trust_proxy_hops == null ? true : (var.trust_proxy_hops == floor(var.trust_proxy_hops) && var.trust_proxy_hops >= 0 && var.trust_proxy_hops <= 5)
+    error_message = "Entero entre 0 y 5, o null."
+  }
+}
