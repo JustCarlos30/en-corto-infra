@@ -1,10 +1,12 @@
 resource "aws_lb" "api" {
-  name                       = "${var.name}-api"
-  load_balancer_type         = "application"
-  internal                   = false
-  security_groups            = [aws_security_group.alb.id]
-  subnets                    = data.aws_subnets.default.ids
-  idle_timeout               = 30
+  name               = "${var.name}-api"
+  load_balancer_type = "application"
+  internal           = false
+  security_groups    = [aws_security_group.alb.id]
+  subnets            = data.aws_subnets.default.ids
+  # SSE de /v1/events: el servidor manda un ping cada 25 s; 75 s deja margen y
+  # supera el keepalive de CloudFront hacia el origen (30 s).
+  idle_timeout               = 75
   drop_invalid_header_fields = true
   desync_mitigation_mode     = "strictest"
 }
@@ -40,6 +42,9 @@ locals {
     panel = ["/panel", "/panel.js", "/panel.css", "/panel/api/*"]
     # Conexiones OAuth de solo lectura (ADR 0015); exigen la sesión de la operadora.
     oauth = ["/conectar", "/conectar.js", "/oauth/start", "/oauth/callback"]
+    # API v1 de la app móvil y el dashboard (backend docs/api/DECISIONS.md).
+    # Con API_V1=off la app responde 404 en /v1.
+    v1 = ["/v1/*"]
     # El alta es solo por chat (ADR 0017): no hay rutas /alta.
     webhooks = ["/webhooks/kapso", "/webhooks/pey"]
   }

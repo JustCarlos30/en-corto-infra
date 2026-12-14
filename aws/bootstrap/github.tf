@@ -7,13 +7,16 @@ locals {
   github_oidc = "token.actions.githubusercontent.com"
   # Repo por defecto (el monorepo original) y, por environment, el repo que lo
   # posee tras partir en submodules (landing → release-site, backend →
-  # release-images, infra → infra-plan/release-infra/release-runtime).
+  # release-images, infra → infra-plan/release-infra/release-runtime,
+  # dashboard → release-dashboard).
   github_default_subject = coalesce(var.github_subject_prefix, "repo:${var.github_repository}")
   provider_arn           = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
   github_roles = {
     images  = { environment = "release-images", policy = data.aws_iam_policy_document.images.json }
     runtime = { environment = "release-runtime", policy = data.aws_iam_policy_document.runtime.json }
     site    = { environment = "release-site", policy = data.aws_iam_policy_document.site.json }
+    # dashboard: build del repo en-corto-dashboard en /app/* del origen de la API.
+    dashboard = { environment = "release-dashboard", policy = data.aws_iam_policy_document.dashboard.json }
     # plan: solo lectura (PRs y revisión previa del release); nunca valores de secretos.
     plan = { environment = "infra-plan", policy = data.aws_iam_policy_document.plan.json }
     # infra: aplica foundation y site con los mismos límites que el operador infra.

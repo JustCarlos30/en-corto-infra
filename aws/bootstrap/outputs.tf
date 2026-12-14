@@ -3,7 +3,7 @@ output "state_bucket" {
 }
 
 output "github_role_arns" {
-  description = "Van en AWS_ROLE_ARN de los environments release-images, release-runtime y release-site de GitHub."
+  description = "Van en AWS_ROLE_ARN de los environments release-images, release-runtime, release-site, release-dashboard, infra-plan y release-infra de GitHub."
   value       = { for key, role in aws_iam_role.github : key => role.arn }
 }
 

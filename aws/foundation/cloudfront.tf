@@ -1,5 +1,13 @@
 # Sin dominio propio, CloudFront da la URL HTTPS (*.cloudfront.net) y reenvía
-# al ALB con la cabecera secreta. No cachea nada: todo va a la app tal cual.
+# al ALB con la cabecera secreta. No cachea nada de la API: todo va a la app tal
+# cual. En el mismo origen sirve el dashboard (/app/*, ver dashboard.tf) para que
+# la cookie del panel valga también en /v1.
+#
+# Camino de una petición a la API: visitante → CloudFront → (WAF, que filtra
+# pero no es un proxy) → ALB → tarea. Cada proxy agrega a X-Forwarded-For la IP
+# de quien le habló: CloudFront la del visitante y el ALB la de CloudFront. Por
+# eso la API confía en 2 saltos (output trust_proxy_hops); con dominio no hay
+# CloudFront y es 1.
 locals {
   # Cabecera con la IP real del visitante, escrita por CloudFront (no se puede
   # falsificar): el WAF la usa para los límites por IP.
@@ -47,11 +55,69 @@ resource "aws_cloudfront_distribution" "api" {
       https_port             = 443
       origin_protocol_policy = "http-only"
       origin_ssl_protocols   = ["TLSv1.2"]
-      origin_read_timeout    = 30
+      # SSE de /v1/events: el servidor manda «: ping» cada 25 s. read_timeout es
+      # el silencio máximo entre paquetes del origen (60 s es el tope sin pedir
+      # cuota), así que la conexión no se corta antes del corte propio de 10 min.
+      origin_read_timeout = 60
+      # Menor que el idle_timeout del ALB (75 s): CloudFront suelta primero las
+      # conexiones reutilizadas y nunca escribe en una que el ALB ya cerró (502).
+      origin_keepalive_timeout = 30
     }
     custom_header {
       name  = "x-origin-verify"
       value = random_password.origin_verify.result
+    }
+  }
+
+  dynamic "origin" {
+    for_each = local.dashboard ? [1] : []
+    content {
+      origin_id                = "dashboard"
+      domain_name              = aws_s3_bucket.dashboard[0].bucket_regional_domain_name
+      origin_access_control_id = aws_cloudfront_origin_access_control.dashboard[0].id
+    }
+  }
+
+  # API v1 explícita: sin caché, sin compresión (no debe retener ni reagrupar el
+  # flujo text/event-stream) y con todas las cabeceras del visitante, incluidas
+  # Authorization, Cookie y Last-Event-ID. X-Forwarded-For lo agrega CloudFront
+  # siempre (no se puede quitar ni falsificar la entrada que añade).
+  ordered_cache_behavior {
+    path_pattern               = "/v1/*"
+    target_origin_id           = "alb"
+    viewer_protocol_policy     = "https-only"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = false
+    cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
+    origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer.id
+    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.viewer_ip[0].arn
+    }
+  }
+
+  # Dashboard: assets con hash (caché larga), luego el resto de /app/* con
+  # index.html de respaldo para los deep links, y /app → /app/.
+  dynamic "ordered_cache_behavior" {
+    for_each = local.dashboard ? local.dashboard_behaviors : []
+    content {
+      path_pattern               = ordered_cache_behavior.value.path
+      target_origin_id           = "dashboard"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = aws_cloudfront_cache_policy.dashboard[ordered_cache_behavior.value.kind].id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dashboard[ordered_cache_behavior.value.kind].id
+      dynamic "function_association" {
+        for_each = ordered_cache_behavior.value.spa ? [1] : []
+        content {
+          event_type   = "viewer-request"
+          function_arn = aws_cloudfront_function.dashboard_spa[0].arn
+        }
+      }
     }
   }
 
@@ -79,4 +145,8 @@ resource "aws_cloudfront_distribution" "api" {
   viewer_certificate {
     cloudfront_default_certificate = true
   }
+
+  # El rol de CI del dashboard (bootstrap) solo invalida distribuciones con
+  # esta etiqueta.
+  tags = { Dashboard = var.name }
 }

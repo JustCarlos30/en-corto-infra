@@ -46,7 +46,7 @@ variable "github_environment_subjects" {
   validation {
     condition = alltrue([
       for env, subject in var.github_environment_subjects :
-      contains(["release-images", "release-runtime", "release-site", "infra-plan", "release-infra"], env) &&
+      contains(["release-images", "release-runtime", "release-site", "release-dashboard", "infra-plan", "release-infra"], env) &&
       can(regex("^repo:[A-Za-z0-9-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?$", subject))
     ])
     error_message = "Llaves: environments conocidos; valores: repo:dueño/nombre o repo:dueño@ID/nombre@ID."

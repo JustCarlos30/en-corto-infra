@@ -1,4 +1,7 @@
 mock_provider "aws" {
+  mock_data "aws_caller_identity" {
+    defaults = { account_id = "123456789012" }
+  }
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
   }
@@ -123,6 +126,10 @@ run "secrets_split_by_service" {
     condition     = !contains(local.secret_access.api, "worker-oauth-token-key") && contains(local.secret_access.worker, "worker-oauth-token-key")
     error_message = "Solo el worker lee la llave que descifra refresh tokens OAuth."
   }
+  assert {
+    condition     = contains(local.secret_access.api, "api-app-otp-secret") && contains(local.secret_access.worker, "worker-app-otp-secret") && contains(local.secret_access.api, "api-app-rate-secret") && contains(local.secret_access.worker, "worker-expo-access-token") && !contains(local.secret_access.api, "worker-expo-access-token")
+    error_message = "API v1: cada servicio lee su copia del secreto del código; la sal de topes es de la API y el token de Expo del worker."
+  }
 }
 
 run "immutable_images" {
@@ -137,4 +144,90 @@ run "reject_invalid_domain" {
   command = plan
   variables { domain_name = "https://api.encorto.example" }
   expect_failures = [var.domain_name]
+}
+
+run "api_v1_and_long_lived_events" {
+  command = plan
+  assert {
+    condition     = contains(local.public_paths.v1, "/v1/*")
+    error_message = "El balanceador reenvía /v1/* a la API (la app responde 404 con API_V1=off)."
+  }
+  assert {
+    condition     = aws_lb.api.idle_timeout >= 60
+    error_message = "El SSE de /v1/events manda un ping cada 25 s: el ALB no puede cortarlo antes de 60 s."
+  }
+  assert {
+    condition     = output.trust_proxy_hops == 1 && output.dashboard == null && length(aws_s3_bucket.dashboard) == 0
+    error_message = "Con dominio solo el ALB agrega X-Forwarded-For y no hay CloudFront para servir el dashboard."
+  }
+}
+
+run "dashboard_same_origin_without_domain" {
+  command = plan
+  variables {
+    domain_name    = null
+    hosted_zone_id = null
+  }
+  assert {
+    condition     = output.trust_proxy_hops == 2
+    error_message = "CloudFront y el ALB agregan cada uno una entrada a X-Forwarded-For: 2 saltos de confianza."
+  }
+  assert {
+    condition = alltrue([
+      aws_s3_bucket_public_access_block.dashboard[0].block_public_acls,
+      aws_s3_bucket_public_access_block.dashboard[0].block_public_policy,
+      aws_s3_bucket_public_access_block.dashboard[0].ignore_public_acls,
+      aws_s3_bucket_public_access_block.dashboard[0].restrict_public_buckets,
+    ]) && aws_cloudfront_origin_access_control.dashboard[0].signing_behavior == "always"
+    error_message = "El bucket del dashboard es privado y solo CloudFront lo lee, firmado con OAC."
+  }
+  assert {
+    condition     = startswith(aws_s3_bucket.dashboard[0].bucket, "encorto-test-dashboard-")
+    error_message = "El nombre del bucket coincide con el que permite el rol de GitHub dashboard."
+  }
+  assert {
+    condition = anytrue([
+      for b in aws_cloudfront_distribution.api[0].ordered_cache_behavior :
+      b.path_pattern == "/v1/*" && b.target_origin_id == "alb" && !b.compress &&
+      b.cache_policy_id == data.aws_cloudfront_cache_policy.disabled.id &&
+      b.origin_request_policy_id == data.aws_cloudfront_origin_request_policy.all_viewer.id
+    ])
+    error_message = "/v1/* va al ALB sin caché ni compresión y con todas las cabeceras del visitante (Authorization, Last-Event-ID)."
+  }
+  assert {
+    condition = anytrue([
+      for o in aws_cloudfront_distribution.api[0].origin :
+      o.origin_id == "alb" && o.custom_origin_config[0].origin_read_timeout == 60
+    ])
+    error_message = "CloudFront espera hasta 60 s entre paquetes: el ping del SSE es cada 25 s."
+  }
+  assert {
+    condition = alltrue([
+      for b in aws_cloudfront_distribution.api[0].ordered_cache_behavior :
+      (length(b.function_association) == 1) == contains(["/app", "/app/*", "/v1/*"], b.path_pattern)
+    ]) && length(aws_cloudfront_distribution.api[0].custom_error_response) == 0
+    error_message = "El respaldo a index.html solo corre en /app; los 404 de la API no se tocan."
+  }
+  assert {
+    condition = [
+      for b in aws_cloudfront_distribution.api[0].ordered_cache_behavior : b.path_pattern
+    ] == ["/v1/*", "/app/assets/*", "/app/*", "/app"]
+    error_message = "Los assets con hash se evalúan antes que el resto de /app/*."
+  }
+  assert {
+    condition     = strcontains(aws_cloudfront_function.dashboard_spa[0].code, "/app/index.html")
+    error_message = "Los deep links del dashboard reciben /app/index.html."
+  }
+  assert {
+    condition = alltrue([
+      for p in aws_cloudfront_response_headers_policy.dashboard :
+      strcontains(p.security_headers_config[0].content_security_policy[0].content_security_policy, "connect-src 'self'") &&
+      strcontains(p.security_headers_config[0].content_security_policy[0].content_security_policy, "default-src 'none'")
+    ])
+    error_message = "El dashboard solo habla con su propio origen (la API)."
+  }
+  assert {
+    condition     = aws_cloudfront_cache_policy.dashboard["assets"].default_ttl == 31536000 && aws_cloudfront_cache_policy.dashboard["html"].max_ttl <= 300
+    error_message = "Assets con hash: un año; index.html: unos minutos como mucho."
+  }
 }
