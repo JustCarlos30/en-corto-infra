@@ -1,15 +1,6 @@
 name: infrastructure
 on:
   pull_request:
-    paths:
-      - 'aws/**'
-      - 'scripts/aws/**'
-      - 'scripts/setup-terraform.sh'
-      - '.github/workflows/release.yml'
-      - 'package.json'
-      - '.terraform-version'
-      - '.github/workflows/infra.yml'
-      - 'docs/tecnico/aws.md'
 
 # Un push nuevo al mismo PR cancela la ejecución anterior.
 concurrency:
