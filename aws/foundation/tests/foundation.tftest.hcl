@@ -62,6 +62,11 @@ run "cloudfront_without_domain" {
     condition     = alltrue([for rule in aws_lb_listener_rule.public : length([for c in rule.condition : c if length(c.http_header) > 0]) == 1])
     error_message = "Cada regla pública exige la cabecera secreta de CloudFront."
   }
+
+  assert {
+    condition     = length(distinct([for rule in aws_lb_listener_rule.public : rule.priority])) == length(aws_lb_listener_rule.public) && keys(local.rule_priority) == keys(local.public_paths)
+    error_message = "Cada regla del ALB necesita una prioridad fija y distinta."
+  }
   assert {
     condition     = aws_cloudfront_distribution.api[0].default_cache_behavior[0].viewer_protocol_policy == "https-only" && length(aws_acm_certificate.api) == 0
     error_message = "CloudFront solo atiende HTTPS y no se crea certificado propio."

@@ -48,6 +48,18 @@ locals {
     # El alta es solo por chat (ADR 0017): no hay rutas /alta.
     webhooks = ["/webhooks/kapso", "/webhooks/pey"]
   }
+  # Prioridad fija por regla: el ALB no admite dos reglas con la misma
+  # prioridad ni por un instante, así que derivarla del orden alfabético
+  # rompía el apply al agregar una ruta (v1 tomó la 14 de webhooks). Una ruta
+  # nueva toma un número libre; nunca se reordenan las existentes.
+  rule_priority = {
+    access   = 10
+    auth     = 11
+    oauth    = 12
+    panel    = 13
+    webhooks = 14
+    v1       = 16
+  }
 }
 
 # Sin dominio, solo CloudFront conoce esta cabecera: una petición que llegue
@@ -78,7 +90,7 @@ resource "aws_lb_listener" "public" {
 resource "aws_lb_listener_rule" "public" {
   for_each     = local.public_paths
   listener_arn = aws_lb_listener.public.arn
-  priority     = index(keys(local.public_paths), each.key) + 10
+  priority     = local.rule_priority[each.key]
   action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.api.arn
