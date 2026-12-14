@@ -14,11 +14,19 @@ locals {
     "api-oauth-client-secret",
     "worker-oauth-client-secret",
     "worker-oauth-token-key",
+    # API v1 (backend docs/api/DECISIONS.md). APP_OTP_SECRET debe ser el MISMO
+    # valor en api y worker (32+ bytes), pero cada servicio lo lee de su propio
+    # contenedor, como el client secret de OAuth. La sal de los topes por IP
+    # (APP_RATE_SECRET) es solo de la API y el token de Expo solo del worker.
+    "api-app-otp-secret",
+    "worker-app-otp-secret",
+    "api-app-rate-secret",
+    "worker-expo-access-token",
   ])
   # Cada servicio solo puede leer lo suyo.
   secret_access = {
-    api    = ["api-mongo-uri", "kapso-webhook-secret", "pey-webhook-secret", "api-oauth-client-secret"]
-    worker = ["worker-mongo-uri", "kapso-api-key", "pey-api-key", "llm-api-key", "worker-oauth-client-secret", "worker-oauth-token-key"]
+    api    = ["api-mongo-uri", "kapso-webhook-secret", "pey-webhook-secret", "api-oauth-client-secret", "api-app-otp-secret", "api-app-rate-secret"]
+    worker = ["worker-mongo-uri", "kapso-api-key", "pey-api-key", "llm-api-key", "worker-oauth-client-secret", "worker-oauth-token-key", "worker-app-otp-secret", "worker-expo-access-token"]
   }
 }
 
