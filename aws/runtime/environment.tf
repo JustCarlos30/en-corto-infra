@@ -47,7 +47,11 @@ locals {
     AUTH_EXCHANGE_PER_PEER     = "10"
     AUTH_EXCHANGE_PER_BUSINESS = "60"
     TRUST_PROXY_HOPS           = tostring(local.trust_proxy_hops)
-  })
+    },
+    # CLABE reservada de la plataforma (backend D22): solo el api la lee.
+    var.platform_clabe_sha256 == "" ? {} : { PLATFORM_CLABE_SHA256 = var.platform_clabe_sha256 },
+    length(var.platform_clabe_owner_emails) == 0 ? {} : { PLATFORM_CLABE_OWNER_EMAILS = join(",", var.platform_clabe_owner_emails) },
+  )
   worker_env = merge(local.common_env, local.v1_worker_env, {
     TEMPLATE_POLL_MS  = "1000"
     BANK_REGISTRATION = var.bank_registration

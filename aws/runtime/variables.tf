@@ -59,6 +59,35 @@ variable "operator_emails" {
   }
 }
 
+variable "platform_clabe_sha256" {
+  # SHA-256 (hex en minúsculas) de la CLABE de la plataforma: el api la
+  # reserva para sus dueños (backend D22). Nunca la CLABE en claro. Sensible:
+  # una CLABE tiene pocos dígitos libres y su hash se podría revertir, así que
+  # el plan no lo imprime en los logs públicos de Actions. Vacío: sin reserva.
+  sensitive = true
+  type      = string
+  default   = ""
+  validation {
+    condition     = can(regex("^([0-9a-f]{64})?$", var.platform_clabe_sha256))
+    error_message = "Vacío o 64 caracteres hexadecimales en minúsculas."
+  }
+}
+
+variable "platform_clabe_owner_emails" {
+  # Correos de Google (verificados) que pueden usar la CLABE reservada
+  # (backend D22). Sensible para que el plan no los imprima en los logs
+  # públicos de Actions. Vacío con hash: nadie puede usarla.
+  sensitive = true
+  type      = list(string)
+  default   = []
+  validation {
+    condition = length(var.platform_clabe_owner_emails) <= 4 && length(distinct(var.platform_clabe_owner_emails)) == length(var.platform_clabe_owner_emails) && alltrue([
+      for email in var.platform_clabe_owner_emails : can(regex("^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$", email))
+    ])
+    error_message = "Usa hasta 4 correos distintos, en minúsculas."
+  }
+}
+
 variable "operator_phones" {
   # Teléfonos e IDs: sensible para que el plan no los imprima en los logs públicos de Actions.
   sensitive = true
