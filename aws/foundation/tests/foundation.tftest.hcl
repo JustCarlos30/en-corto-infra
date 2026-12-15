@@ -7,6 +7,10 @@ mock_provider "aws" {
   }
 }
 
+mock_provider "aws" {
+  alias = "us_east_1"
+}
+
 variables {
   domain_name    = "api.encorto.example"
   hosted_zone_id = "Z0123456789ABCDEFGHIJ"
@@ -15,8 +19,16 @@ variables {
 run "only_https_reaches_the_api" {
   command = plan
   assert {
-    condition     = aws_vpc_security_group_ingress_rule.alb.from_port == 443 && aws_vpc_security_group_ingress_rule.alb.to_port == 443
-    error_message = "La única entrada pública es HTTPS (443)."
+    condition     = aws_vpc_security_group_ingress_rule.alb.from_port == 80 && aws_vpc_security_group_ingress_rule.alb.cidr_ipv4 == null && aws_vpc_security_group_ingress_rule.alb.prefix_list_id != null
+    error_message = "El ALB solo acepta a CloudFront (lista de prefijos), nunca a internet; CloudFront termina el HTTPS."
+  }
+  assert {
+    condition     = alltrue([for rule in aws_lb_listener_rule.public : length([for c in rule.condition : c if length(c.http_header) > 0]) == 1])
+    error_message = "Cada regla pública exige la cabecera secreta de CloudFront."
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.api.default_cache_behavior[0].viewer_protocol_policy == "https-only"
+    error_message = "CloudFront solo atiende HTTPS."
   }
   assert {
     condition     = aws_lb_listener.public.default_action[0].type == "fixed-response" && aws_lb_listener.public.default_action[0].fixed_response[0].status_code == "404"
@@ -48,6 +60,26 @@ run "only_https_reaches_the_api" {
   }
 }
 
+run "custom_domain_on_cloudfront" {
+  command = plan
+  assert {
+    condition     = aws_cloudfront_distribution.api.aliases == toset(["api.encorto.example"]) && length(aws_acm_certificate.api) == 1
+    error_message = "Con dominio, CloudFront lo atiende con certificado propio."
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.api.viewer_certificate[0].ssl_support_method == "sni-only" && aws_cloudfront_distribution.api.viewer_certificate[0].minimum_protocol_version == "TLSv1.2_2021" && !aws_cloudfront_distribution.api.viewer_certificate[0].cloudfront_default_certificate
+    error_message = "El certificado propio va por SNI y exige TLS 1.2 o más."
+  }
+  assert {
+    condition     = toset(keys(aws_route53_record.api)) == toset(["A", "AAAA"])
+    error_message = "El dominio apunta a CloudFront por IPv4 e IPv6."
+  }
+  assert {
+    condition     = output.public_origin == "https://api.encorto.example" && output.dashboard.url == "https://api.encorto.example/app/"
+    error_message = "El origen público y el dashboard usan el dominio propio."
+  }
+}
+
 run "cloudfront_without_domain" {
   command = plan
   variables {
@@ -55,24 +87,15 @@ run "cloudfront_without_domain" {
     hosted_zone_id = null
   }
   assert {
-    condition     = aws_vpc_security_group_ingress_rule.alb.from_port == 80 && aws_vpc_security_group_ingress_rule.alb.cidr_ipv4 == null && aws_vpc_security_group_ingress_rule.alb.prefix_list_id != null
-    error_message = "Sin dominio, el ALB solo acepta a CloudFront (lista de prefijos), nunca a internet."
+    condition     = length(aws_acm_certificate.api) == 0 && length(aws_route53_record.api) == 0 && aws_cloudfront_distribution.api.viewer_certificate[0].cloudfront_default_certificate
+    error_message = "Sin dominio no hay certificado propio ni registros: vale el de *.cloudfront.net."
   }
-  assert {
-    condition     = alltrue([for rule in aws_lb_listener_rule.public : length([for c in rule.condition : c if length(c.http_header) > 0]) == 1])
-    error_message = "Cada regla pública exige la cabecera secreta de CloudFront."
-  }
-
   assert {
     condition     = length(distinct([for rule in aws_lb_listener_rule.public : rule.priority])) == length(aws_lb_listener_rule.public) && keys(local.rule_priority) == keys(local.public_paths)
     error_message = "Cada regla del ALB necesita una prioridad fija y distinta."
   }
   assert {
-    condition     = aws_cloudfront_distribution.api[0].default_cache_behavior[0].viewer_protocol_policy == "https-only" && length(aws_acm_certificate.api) == 0
-    error_message = "CloudFront solo atiende HTTPS y no se crea certificado propio."
-  }
-  assert {
-    condition     = strcontains(aws_cloudfront_function.viewer_ip[0].code, "event.viewer.ip")
+    condition     = strcontains(aws_cloudfront_function.viewer_ip.code, "event.viewer.ip")
     error_message = "CloudFront sobrescribe la IP del visitante."
   }
   assert {
@@ -162,37 +185,33 @@ run "api_v1_and_long_lived_events" {
     error_message = "El SSE de /v1/events manda un ping cada 25 s: el ALB no puede cortarlo antes de 60 s."
   }
   assert {
-    condition     = output.trust_proxy_hops == 1 && output.dashboard == null && length(aws_s3_bucket.dashboard) == 0
-    error_message = "Con dominio solo el ALB agrega X-Forwarded-For y no hay CloudFront para servir el dashboard."
+    condition     = output.trust_proxy_hops == 2 && output.dashboard != null
+    error_message = "Con dominio, CloudFront sigue delante: 2 saltos y dashboard en /app/."
   }
 }
 
-run "dashboard_same_origin_without_domain" {
+run "dashboard_same_origin" {
   command = plan
-  variables {
-    domain_name    = null
-    hosted_zone_id = null
-  }
   assert {
     condition     = output.trust_proxy_hops == 2
     error_message = "CloudFront y el ALB agregan cada uno una entrada a X-Forwarded-For: 2 saltos de confianza."
   }
   assert {
     condition = alltrue([
-      aws_s3_bucket_public_access_block.dashboard[0].block_public_acls,
-      aws_s3_bucket_public_access_block.dashboard[0].block_public_policy,
-      aws_s3_bucket_public_access_block.dashboard[0].ignore_public_acls,
-      aws_s3_bucket_public_access_block.dashboard[0].restrict_public_buckets,
-    ]) && aws_cloudfront_origin_access_control.dashboard[0].signing_behavior == "always"
+      aws_s3_bucket_public_access_block.dashboard.block_public_acls,
+      aws_s3_bucket_public_access_block.dashboard.block_public_policy,
+      aws_s3_bucket_public_access_block.dashboard.ignore_public_acls,
+      aws_s3_bucket_public_access_block.dashboard.restrict_public_buckets,
+    ]) && aws_cloudfront_origin_access_control.dashboard.signing_behavior == "always"
     error_message = "El bucket del dashboard es privado y solo CloudFront lo lee, firmado con OAC."
   }
   assert {
-    condition     = startswith(aws_s3_bucket.dashboard[0].bucket, "encorto-test-dashboard-")
+    condition     = startswith(aws_s3_bucket.dashboard.bucket, "encorto-test-dashboard-")
     error_message = "El nombre del bucket coincide con el que permite el rol de GitHub dashboard."
   }
   assert {
     condition = anytrue([
-      for b in aws_cloudfront_distribution.api[0].ordered_cache_behavior :
+      for b in aws_cloudfront_distribution.api.ordered_cache_behavior :
       b.path_pattern == "/v1/*" && b.target_origin_id == "alb" && !b.compress &&
       b.cache_policy_id == data.aws_cloudfront_cache_policy.disabled.id &&
       b.origin_request_policy_id == data.aws_cloudfront_origin_request_policy.all_viewer.id
@@ -201,26 +220,26 @@ run "dashboard_same_origin_without_domain" {
   }
   assert {
     condition = anytrue([
-      for o in aws_cloudfront_distribution.api[0].origin :
+      for o in aws_cloudfront_distribution.api.origin :
       o.origin_id == "alb" && o.custom_origin_config[0].origin_read_timeout == 60
     ])
     error_message = "CloudFront espera hasta 60 s entre paquetes: el ping del SSE es cada 25 s."
   }
   assert {
     condition = alltrue([
-      for b in aws_cloudfront_distribution.api[0].ordered_cache_behavior :
+      for b in aws_cloudfront_distribution.api.ordered_cache_behavior :
       (length(b.function_association) == 1) == contains(["/app", "/app/*", "/v1/*"], b.path_pattern)
-    ]) && length(aws_cloudfront_distribution.api[0].custom_error_response) == 0
+    ]) && length(aws_cloudfront_distribution.api.custom_error_response) == 0
     error_message = "El respaldo a index.html solo corre en /app; los 404 de la API no se tocan."
   }
   assert {
     condition = [
-      for b in aws_cloudfront_distribution.api[0].ordered_cache_behavior : b.path_pattern
+      for b in aws_cloudfront_distribution.api.ordered_cache_behavior : b.path_pattern
     ] == ["/v1/*", "/app/assets/*", "/app/*", "/app"]
     error_message = "Los assets con hash se evalúan antes que el resto de /app/*."
   }
   assert {
-    condition     = strcontains(aws_cloudfront_function.dashboard_spa[0].code, "/app/index.html")
+    condition     = strcontains(aws_cloudfront_function.dashboard_spa.code, "/app/index.html")
     error_message = "Los deep links del dashboard reciben /app/index.html."
   }
   assert {

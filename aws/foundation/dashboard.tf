@@ -5,17 +5,12 @@
 # otro stack no puede agregarle /app/*, y una distribución aparte sería otro
 # origen.
 #
-# Solo existe sin dominio propio: con dominio el ALB atiende directo, sin
-# CloudFront, y crear una distribución con certificado propio exige ACM en
-# us-east-1, que la cuenta (modo proyecto) no permite.
-#
 # El bucket guarda el build bajo el prefijo app/ (s3://<bucket>/app/index.html
 # se sirve en /app/index.html). Nadie lo lee directo: solo esta distribución,
 # firmada con OAC.
 data "aws_caller_identity" "current" {}
 
 locals {
-  dashboard = !local.use_domain
   # Orden de evaluación en CloudFront: el primero que coincide gana.
   dashboard_behaviors = [
     { path = "/app/assets/*", kind = "assets", spa = false },
@@ -46,14 +41,12 @@ locals {
 }
 
 resource "aws_s3_bucket" "dashboard" {
-  count = local.dashboard ? 1 : 0
   # Mismo nombre que espera el rol de GitHub "dashboard" del bootstrap.
   bucket = "${var.name}-dashboard-${data.aws_caller_identity.current.account_id}"
 }
 
 resource "aws_s3_bucket_public_access_block" "dashboard" {
-  count                   = local.dashboard ? 1 : 0
-  bucket                  = aws_s3_bucket.dashboard[0].id
+  bucket                  = aws_s3_bucket.dashboard.id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -61,16 +54,14 @@ resource "aws_s3_bucket_public_access_block" "dashboard" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "dashboard" {
-  count  = local.dashboard ? 1 : 0
-  bucket = aws_s3_bucket.dashboard[0].id
+  bucket = aws_s3_bucket.dashboard.id
   rule {
     object_ownership = "BucketOwnerEnforced"
   }
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "dashboard" {
-  count  = local.dashboard ? 1 : 0
-  bucket = aws_s3_bucket.dashboard[0].id
+  bucket = aws_s3_bucket.dashboard.id
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
@@ -79,11 +70,10 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "dashboard" {
 }
 
 data "aws_iam_policy_document" "dashboard" {
-  count = local.dashboard ? 1 : 0
   statement {
     sid       = "CloudFrontOnly"
     actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.dashboard[0].arn}/*"]
+    resources = ["${aws_s3_bucket.dashboard.arn}/*"]
     principals {
       type        = "Service"
       identifiers = ["cloudfront.amazonaws.com"]
@@ -91,14 +81,14 @@ data "aws_iam_policy_document" "dashboard" {
     condition {
       test     = "StringEquals"
       variable = "AWS:SourceArn"
-      values   = [aws_cloudfront_distribution.api[0].arn]
+      values   = [aws_cloudfront_distribution.api.arn]
     }
   }
   statement {
     sid       = "TlsOnly"
     effect    = "Deny"
     actions   = ["s3:*"]
-    resources = [aws_s3_bucket.dashboard[0].arn, "${aws_s3_bucket.dashboard[0].arn}/*"]
+    resources = [aws_s3_bucket.dashboard.arn, "${aws_s3_bucket.dashboard.arn}/*"]
     principals {
       type        = "*"
       identifiers = ["*"]
@@ -112,14 +102,12 @@ data "aws_iam_policy_document" "dashboard" {
 }
 
 resource "aws_s3_bucket_policy" "dashboard" {
-  count      = local.dashboard ? 1 : 0
-  bucket     = aws_s3_bucket.dashboard[0].id
-  policy     = data.aws_iam_policy_document.dashboard[0].json
+  bucket     = aws_s3_bucket.dashboard.id
+  policy     = data.aws_iam_policy_document.dashboard.json
   depends_on = [aws_s3_bucket_public_access_block.dashboard]
 }
 
 resource "aws_cloudfront_origin_access_control" "dashboard" {
-  count                             = local.dashboard ? 1 : 0
   name                              = "${var.name}-dashboard"
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
@@ -131,7 +119,6 @@ resource "aws_cloudfront_origin_access_control" "dashboard" {
 # un 404 de la API (/v1/…, rutas inventadas) nunca pasa por aquí. No se usan
 # custom_error_response porque valen para toda la distribución.
 resource "aws_cloudfront_function" "dashboard_spa" {
-  count   = local.dashboard ? 1 : 0
   name    = "${var.name}-dashboard-spa"
   runtime = "cloudfront-js-2.0"
   comment = "Deep links del dashboard a /app/index.html"
@@ -155,7 +142,7 @@ resource "aws_cloudfront_function" "dashboard_spa" {
 # Sin cabeceras, cookies ni query en la llave: S3 no las usa y la cookie del
 # panel no sale hacia el bucket.
 resource "aws_cloudfront_cache_policy" "dashboard" {
-  for_each    = local.dashboard ? local.dashboard_cache : {}
+  for_each    = local.dashboard_cache
   name        = "${var.name}-dashboard-${each.key}"
   min_ttl     = 0
   default_ttl = each.value.default_ttl
@@ -176,7 +163,7 @@ resource "aws_cloudfront_cache_policy" "dashboard" {
 }
 
 resource "aws_cloudfront_response_headers_policy" "dashboard" {
-  for_each = local.dashboard ? local.dashboard_cache : {}
+  for_each = local.dashboard_cache
   name     = "${var.name}-dashboard-${each.key}"
   security_headers_config {
     content_security_policy {
@@ -208,4 +195,40 @@ resource "aws_cloudfront_response_headers_policy" "dashboard" {
       override = true
     }
   }
+}
+
+# Antes solo existían sin dominio (count); ahora siempre.
+moved {
+  from = aws_s3_bucket.dashboard[0]
+  to   = aws_s3_bucket.dashboard
+}
+
+moved {
+  from = aws_s3_bucket_public_access_block.dashboard[0]
+  to   = aws_s3_bucket_public_access_block.dashboard
+}
+
+moved {
+  from = aws_s3_bucket_ownership_controls.dashboard[0]
+  to   = aws_s3_bucket_ownership_controls.dashboard
+}
+
+moved {
+  from = aws_s3_bucket_server_side_encryption_configuration.dashboard[0]
+  to   = aws_s3_bucket_server_side_encryption_configuration.dashboard
+}
+
+moved {
+  from = aws_s3_bucket_policy.dashboard[0]
+  to   = aws_s3_bucket_policy.dashboard
+}
+
+moved {
+  from = aws_cloudfront_origin_access_control.dashboard[0]
+  to   = aws_cloudfront_origin_access_control.dashboard
+}
+
+moved {
+  from = aws_cloudfront_function.dashboard_spa[0]
+  to   = aws_cloudfront_function.dashboard_spa
 }

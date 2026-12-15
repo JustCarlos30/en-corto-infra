@@ -1,10 +1,14 @@
-# Solo con dominio propio: certificado ACM validado en Route 53 y alias al ALB.
+# Dominio propio de la API. CloudFront sigue delante con o sin dominio (WAF,
+# IP real del visitante, dashboard en /app/*): el dominio solo agrega un
+# certificado ACM y los alias en Route 53. CloudFront solo acepta certificados
+# de us-east-1; el ALB no cambia.
 locals {
   use_domain = var.domain_name != null
 }
 
 resource "aws_acm_certificate" "api" {
   count             = local.use_domain ? 1 : 0
+  provider          = aws.us_east_1
   domain_name       = var.domain_name
   validation_method = "DNS"
   lifecycle {
@@ -25,18 +29,20 @@ resource "aws_route53_record" "validation" {
 
 resource "aws_acm_certificate_validation" "api" {
   count                   = local.use_domain ? 1 : 0
+  provider                = aws.us_east_1
   certificate_arn         = aws_acm_certificate.api[0].arn
   validation_record_fqdns = [aws_route53_record.validation[0].fqdn]
 }
 
+# IPv4 e IPv6: la distribución tiene IPv6 activo.
 resource "aws_route53_record" "api" {
-  count   = local.use_domain ? 1 : 0
-  zone_id = var.hosted_zone_id
-  name    = var.domain_name
-  type    = "A"
+  for_each = local.use_domain ? toset(["A", "AAAA"]) : toset([])
+  zone_id  = var.hosted_zone_id
+  name     = var.domain_name
+  type     = each.key
   alias {
-    name                   = aws_lb.api.dns_name
-    zone_id                = aws_lb.api.zone_id
+    name                   = aws_cloudfront_distribution.api.domain_name
+    zone_id                = aws_cloudfront_distribution.api.hosted_zone_id
     evaluate_target_health = false
   }
 }

@@ -1,4 +1,4 @@
-# CloudFront sirve la landing con HTTPS (*.cloudfront.net hasta tener dominio),
+# CloudFront sirve la landing con HTTPS (dominio propio, ver dns.tf, o *.cloudfront.net),
 # caché optimizada y las mismas cabeceras de seguridad que la API.
 data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
@@ -21,6 +21,7 @@ resource "aws_cloudfront_distribution" "site" {
   is_ipv6_enabled     = true
   price_class         = "PriceClass_100"
   default_root_object = "index.html"
+  aliases             = local.use_domain ? local.site_names : null
 
   origin {
     origin_id                = "s3"
@@ -55,7 +56,11 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # Con dominio, certificado propio por SNI y TLS 1.2 como mínimo.
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = !local.use_domain
+    acm_certificate_arn            = local.use_domain ? aws_acm_certificate_validation.site[0].certificate_arn : null
+    ssl_support_method             = local.use_domain ? "sni-only" : null
+    minimum_protocol_version       = local.use_domain ? "TLSv1.2_2021" : null
   }
 }

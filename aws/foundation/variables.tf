@@ -15,7 +15,7 @@ variable "name" {
 variable "domain_name" {
   type        = string
   default     = null
-  description = "Dominio público de la API (p. ej. api.encorto.mx). Sin dominio, CloudFront da la URL HTTPS (*.cloudfront.net)."
+  description = "Dominio público de la API (p. ej. api.encorto.mx), servido por CloudFront con certificado propio. Sin dominio, la URL es *.cloudfront.net."
   validation {
     condition     = var.domain_name == null || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", var.domain_name))
     error_message = "Indica un nombre de dominio válido en minúsculas."
