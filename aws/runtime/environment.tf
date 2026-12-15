@@ -37,7 +37,10 @@ locals {
     KAPSO_PHONE_NUMBER_ID    = var.kapso_phone_number_id
     BUSINESS_SIGNUP          = var.signup ? "on" : "off"
     API_V1                   = var.api_v1
-  }, var.template_test == null ? {} : { KAPSO_TEST_TO = var.template_test.recipient })
+    }, var.template_test == null ? {} : { KAPSO_TEST_TO = var.template_test.recipient },
+    # Entrar con Google (backend D19): api y worker con el mismo valor.
+    length(var.operator_emails) == 0 ? {} : { BUSINESS_OPERATOR_EMAILS = join(",", var.operator_emails) },
+  )
   api_env = merge(local.common_env, local.v1_api_env, {
     API_PORT                   = "3000"
     BUSINESS_CHAT_PHONE        = var.business_chat_phone
