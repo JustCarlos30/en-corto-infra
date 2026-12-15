@@ -6,25 +6,27 @@ output "secret_arns" {
   value = { for name, secret in aws_secretsmanager_secret.runtime : name => secret.arn }
 }
 
+locals {
+  public_origin = "https://${local.use_domain ? var.domain_name : aws_cloudfront_distribution.api.domain_name}"
+}
+
 output "public_origin" {
-  value = local.use_domain ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.api[0].domain_name}"
+  value = local.public_origin
 }
 
 # Proxies que agregan una entrada a X-Forwarded-For antes de la API: CloudFront
-# y ALB sin dominio (2), solo el ALB con dominio (1). runtime lo usa como
-# TRUST_PROXY_HOPS.
+# y el ALB, con o sin dominio. runtime lo usa como TRUST_PROXY_HOPS.
 output "trust_proxy_hops" {
-  value = local.use_domain ? 1 : 2
+  value = 2
 }
 
-# Para el environment release-dashboard del repo en-corto-dashboard. null con
-# dominio propio (no hay CloudFront delante; ver dashboard.tf).
+# Para el environment release-dashboard del repo en-corto-dashboard.
 output "dashboard" {
-  value = local.dashboard ? {
-    bucket          = aws_s3_bucket.dashboard[0].id
-    distribution_id = aws_cloudfront_distribution.api[0].id
-    url             = "https://${aws_cloudfront_distribution.api[0].domain_name}/app/"
-  } : null
+  value = {
+    bucket          = aws_s3_bucket.dashboard.id
+    distribution_id = aws_cloudfront_distribution.api.id
+    url             = "${local.public_origin}/app/"
+  }
 }
 
 output "runtime_config" {

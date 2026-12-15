@@ -21,19 +21,18 @@ resource "aws_security_group" "alb" {
   vpc_id      = data.aws_vpc.default.id
 }
 
-# Con dominio: solo HTTPS (443) desde internet. Sin dominio: solo HTTP (80)
-# desde las IPs de origen de CloudFront, que es quien termina el HTTPS.
+# Solo HTTP (80) desde las IPs de origen de CloudFront, que es quien termina el
+# HTTPS (con o sin dominio propio).
 data "aws_ec2_managed_prefix_list" "cloudfront" {
   name = "com.amazonaws.global.cloudfront.origin-facing"
 }
 
 resource "aws_vpc_security_group_ingress_rule" "alb" {
   security_group_id = aws_security_group.alb.id
-  cidr_ipv4         = local.use_domain ? "0.0.0.0/0" : null
-  prefix_list_id    = local.use_domain ? null : data.aws_ec2_managed_prefix_list.cloudfront.id
+  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
   ip_protocol       = "tcp"
-  from_port         = local.use_domain ? 443 : 80
-  to_port           = local.use_domain ? 443 : 80
+  from_port         = 80
+  to_port           = 80
 }
 
 resource "aws_vpc_security_group_egress_rule" "alb_to_api" {

@@ -1,5 +1,5 @@
 output "site_url" {
-  value = "https://${aws_cloudfront_distribution.site.domain_name}"
+  value = "https://${local.use_domain ? var.domain_name : aws_cloudfront_distribution.site.domain_name}"
 }
 
 output "bucket" {

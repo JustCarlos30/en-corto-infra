@@ -1,13 +1,13 @@
-# Sin dominio propio, CloudFront da la URL HTTPS (*.cloudfront.net) y reenvía
-# al ALB con la cabecera secreta. No cachea nada de la API: todo va a la app tal
-# cual. En el mismo origen sirve el dashboard (/app/*, ver dashboard.tf) para que
-# la cookie del panel valga también en /v1.
+# CloudFront da la URL HTTPS de la API (el dominio propio o, sin él,
+# *.cloudfront.net; ver dns.tf) y reenvía al ALB con la cabecera secreta. No
+# cachea nada de la API: todo va a la app tal cual. En el mismo origen sirve el
+# dashboard (/app/*, ver dashboard.tf) para que la cookie del panel valga
+# también en /v1.
 #
 # Camino de una petición a la API: visitante → CloudFront → (WAF, que filtra
 # pero no es un proxy) → ALB → tarea. Cada proxy agrega a X-Forwarded-For la IP
 # de quien le habló: CloudFront la del visitante y el ALB la de CloudFront. Por
-# eso la API confía en 2 saltos (output trust_proxy_hops); con dominio no hay
-# CloudFront y es 1.
+# eso la API confía en 2 saltos (output trust_proxy_hops), con o sin dominio.
 locals {
   # Cabecera con la IP real del visitante, escrita por CloudFront (no se puede
   # falsificar): el WAF la usa para los límites por IP.
@@ -27,7 +27,6 @@ data "aws_cloudfront_response_headers_policy" "security" {
 }
 
 resource "aws_cloudfront_function" "viewer_ip" {
-  count   = local.use_domain ? 0 : 1
   name    = "${var.name}-viewer-ip"
   runtime = "cloudfront-js-2.0"
   comment = "Sobrescribe la IP del visitante; el cliente no puede fijarla"
@@ -41,8 +40,8 @@ resource "aws_cloudfront_function" "viewer_ip" {
 }
 
 resource "aws_cloudfront_distribution" "api" {
-  count           = local.use_domain ? 0 : 1
   enabled         = true
+  aliases         = local.use_domain ? [var.domain_name] : null
   comment         = "${var.name} API"
   is_ipv6_enabled = true
   price_class     = "PriceClass_100"
@@ -69,13 +68,10 @@ resource "aws_cloudfront_distribution" "api" {
     }
   }
 
-  dynamic "origin" {
-    for_each = local.dashboard ? [1] : []
-    content {
-      origin_id                = "dashboard"
-      domain_name              = aws_s3_bucket.dashboard[0].bucket_regional_domain_name
-      origin_access_control_id = aws_cloudfront_origin_access_control.dashboard[0].id
-    }
+  origin {
+    origin_id                = "dashboard"
+    domain_name              = aws_s3_bucket.dashboard.bucket_regional_domain_name
+    origin_access_control_id = aws_cloudfront_origin_access_control.dashboard.id
   }
 
   # API v1 explícita: sin caché, sin compresión (no debe retener ni reagrupar el
@@ -94,14 +90,14 @@ resource "aws_cloudfront_distribution" "api" {
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
     function_association {
       event_type   = "viewer-request"
-      function_arn = aws_cloudfront_function.viewer_ip[0].arn
+      function_arn = aws_cloudfront_function.viewer_ip.arn
     }
   }
 
   # Dashboard: assets con hash (caché larga), luego el resto de /app/* con
   # index.html de respaldo para los deep links, y /app → /app/.
   dynamic "ordered_cache_behavior" {
-    for_each = local.dashboard ? local.dashboard_behaviors : []
+    for_each = local.dashboard_behaviors
     content {
       path_pattern               = ordered_cache_behavior.value.path
       target_origin_id           = "dashboard"
@@ -115,7 +111,7 @@ resource "aws_cloudfront_distribution" "api" {
         for_each = ordered_cache_behavior.value.spa ? [1] : []
         content {
           event_type   = "viewer-request"
-          function_arn = aws_cloudfront_function.dashboard_spa[0].arn
+          function_arn = aws_cloudfront_function.dashboard_spa.arn
         }
       }
     }
@@ -132,7 +128,7 @@ resource "aws_cloudfront_distribution" "api" {
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
     function_association {
       event_type   = "viewer-request"
-      function_arn = aws_cloudfront_function.viewer_ip[0].arn
+      function_arn = aws_cloudfront_function.viewer_ip.arn
     }
   }
 
@@ -142,11 +138,26 @@ resource "aws_cloudfront_distribution" "api" {
     }
   }
 
+  # Con dominio, certificado propio por SNI y TLS 1.2 como mínimo.
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = !local.use_domain
+    acm_certificate_arn            = local.use_domain ? aws_acm_certificate_validation.api[0].certificate_arn : null
+    ssl_support_method             = local.use_domain ? "sni-only" : null
+    minimum_protocol_version       = local.use_domain ? "TLSv1.2_2021" : null
   }
 
   # El rol de CI del dashboard (bootstrap) solo invalida distribuciones con
   # esta etiqueta.
   tags = { Dashboard = var.name }
+}
+
+# Antes solo existían sin dominio (count); ahora siempre.
+moved {
+  from = aws_cloudfront_function.viewer_ip[0]
+  to   = aws_cloudfront_function.viewer_ip
+}
+
+moved {
+  from = aws_cloudfront_distribution.api[0]
+  to   = aws_cloudfront_distribution.api
 }

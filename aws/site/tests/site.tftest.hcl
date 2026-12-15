@@ -10,6 +10,10 @@ mock_provider "aws" {
   }
 }
 
+mock_provider "aws" {
+  alias = "us_east_1"
+}
+
 run "bucket_is_private" {
   command = plan
   assert {
@@ -49,4 +53,34 @@ run "only_cloudfront_reads_over_https" {
     condition     = length(setsubtract(aws_cloudfront_distribution.site.default_cache_behavior[0].allowed_methods, ["GET", "HEAD"])) == 0
     error_message = "El sitio es de solo lectura."
   }
+}
+
+run "custom_domain_with_www" {
+  command = plan
+  variables {
+    domain_name    = "encorto.example"
+    hosted_zone_id = "Z0123456789ABCDEFGHIJ"
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.site.aliases == toset(["encorto.example", "www.encorto.example"])
+    error_message = "La landing se sirve en el dominio raíz y en www."
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.site.viewer_certificate[0].ssl_support_method == "sni-only" && aws_cloudfront_distribution.site.viewer_certificate[0].minimum_protocol_version == "TLSv1.2_2021"
+    error_message = "El certificado propio va por SNI y exige TLS 1.2 o más."
+  }
+  assert {
+    condition     = length(aws_route53_record.site) == 4 && length(aws_route53_record.validation) == 2
+    error_message = "Raíz y www apuntan a CloudFront por IPv4 e IPv6, y cada nombre valida el certificado."
+  }
+  assert {
+    condition     = output.site_url == "https://encorto.example"
+    error_message = "La URL pública es el dominio propio."
+  }
+}
+
+run "site_domain_requires_zone" {
+  command = plan
+  variables { domain_name = "encorto.example" }
+  expect_failures = [var.hosted_zone_id]
 }
