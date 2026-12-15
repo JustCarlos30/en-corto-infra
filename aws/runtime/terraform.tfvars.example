@@ -7,3 +7,6 @@ kapso_phone_number_id = "123456789012345"
 # API v1 (docs/tecnico/aws.md, «Encender la API v1»):
 # api_v1             = "on"
 # kapso_template_otp = "codigo_app"   # vacío: POST /v1/auth/otp responde 503
+# CLABE reservada de la plataforma (backend D22), solo el api:
+# platform_clabe_sha256       = "<sha256 hex de la CLABE, 64 caracteres>"
+# platform_clabe_owner_emails = ["duena@example.com"]
