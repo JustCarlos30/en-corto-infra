@@ -10,3 +10,6 @@ kapso_phone_number_id = "123456789012345"
 # CLABE reservada de la plataforma (backend D22), solo el api:
 # platform_clabe_sha256       = "<sha256 hex de la CLABE, 64 caracteres>"
 # platform_clabe_owner_emails = ["duena@example.com"]
+# Usuarios de prueba con correo y contraseña (backend D23; requiere api_v1 y signup).
+# Solo el hash de `pnpm test-login:hash` en en-corto-backend, nunca la contraseña:
+# test_login_users = [{ email = "jurado@example.com", hash = "scrypt$32768$8$1$<sal>$<hash>" }]
