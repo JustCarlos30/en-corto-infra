@@ -4,7 +4,7 @@ La infraestructura de En Corto como código: Terraform sobre AWS y MongoDB Atlas
 
 ## Qué es En Corto
 
-Un equipo de agentes para profesionales independientes en México (terapeutas, dentistas, nutriólogas…). La profesional chatea con su equipo desde la app o la web; el equipo lleva su agenda, recuerda, y propone citas, cobros con CoDi, recordatorios y mensajes. Nada que toque a un paciente o a un cobro se ejecuta sin su «sí». Sus pacientes no instalan nada: reciben todo por WhatsApp y pagan con CoDi. Cuando el banco confirma el pago, a ella le llega «¡Ya cayó!».
+Una nueva forma de cobrar con CoDi: En Corto le cobra a toda la agenda de una profesional independiente (terapeutas, dentistas, nutriólogas…), cita por cita, y el pago aparta la cita. Ella pide y aprueba desde la app o la web; un equipo de agentes arma cada cobro y nada que toque a un paciente o a un cobro se ejecuta sin su «sí». Sus pacientes no instalan nada: reciben su cita por WhatsApp y pagan con CoDi desde la app de su banco; el dinero va directo a la cuenta de ella. Solo cuando el banco confirma el pago, a ella le llega «¡Ya cayó!».
 
 ## Qué hace este repo
 

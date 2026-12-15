@@ -6,7 +6,7 @@ Guía para agentes de código y para quien se suma al repo. El producto, los dia
 
 La infraestructura de En Corto como código: Terraform en cinco stacks (`aws/bootstrap`, `foundation`, `atlas`, `runtime`, `site`) sobre AWS y MongoDB Atlas, más los scripts y workflows que los aplican. Dónde corre el api y el worker del [backend](https://github.com/JustCarlos30/en-corto-backend), dónde se sirven el [dashboard](https://github.com/JustCarlos30/en-corto-dashboard) y la [landing](https://github.com/JustCarlos30/en-corto-landing), y qué puede hacer cada servicio y cada pipeline.
 
-**En Corto** es un equipo de agentes para profesionales independientes en México (terapeutas, dentistas, nutriólogas…). La profesional chatea con su equipo desde la app o la web; el equipo propone citas, cobros con CoDi, recordatorios y mensajes, y nada se ejecuta sin su «sí». Sus pacientes no instalan nada: reciben todo por WhatsApp y pagan con CoDi. Cuando el banco confirma el pago, a ella le llega «¡Ya cayó!».
+**En Corto** es una nueva forma de cobrar con CoDi: le cobra a toda la agenda de una profesional independiente en México (terapeutas, dentistas, nutriólogas…), cita por cita, y el pago aparta la cita. Ella pide y aprueba desde la app o la web; un equipo de agentes arma cada cobro y nada que toque a un paciente o a un cobro se ejecuta sin su «sí». Sus pacientes no instalan nada: reciben su cita por WhatsApp y pagan con CoDi desde la app de su banco; el dinero va directo a la cuenta de ella. Solo cuando el banco confirma el pago, a ella le llega «¡Ya cayó!».
 
 ## Regla de oro
 
