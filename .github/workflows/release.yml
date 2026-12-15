@@ -126,7 +126,7 @@ jobs:
       - env:
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
           TF_STATE_PREFIX: ${{ vars.TF_STATE_PREFIX }}
-          RUNTIME_TFVARS_JSON: ${{ vars.RUNTIME_TFVARS_JSON }}
+          RUNTIME_TFVARS_JSON: ${{ secrets.RUNTIME_TFVARS_JSON }}
           RELEASE_IMAGES: ${{ github.event.client_payload.images && toJSON(github.event.client_payload.images) || inputs.images }}
         run: bash scripts/aws/ci-runtime-config.sh
       - run: bash scripts/aws/assert-temporary-credentials.sh

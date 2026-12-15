@@ -67,7 +67,7 @@ Terraform lee sus variables de archivos `terraform.tfvars` y `backend.tfbackend`
 | --- | --- |
 | `AWS_ROLE_ARN`, `AWS_REGION` | Rol que asume el workflow por OIDC y región. |
 | `TF_STATE_BUCKET`, `TF_STATE_PREFIX`, `STACK_NAME` | Dónde guarda su estado cada stack y el nombre base de los recursos. |
-| `RUNTIME_TFVARS_JSON` | Configuración no secreta de `runtime` (environment `release-runtime`). |
+| `RUNTIME_TFVARS_JSON` | Configuración de `runtime`, como **secreto** del environment `release-runtime`: lleva teléfonos, correos y huellas, y los logs de Actions son públicos. |
 | `images` (entrada de `runtime`) | Digests de api y worker que manda el backend; `runtime` rechaza imágenes no confiables. |
 
 Qué variables de entorno recibe cada servicio está en `aws/runtime/environment.tf`; sus nombres y significado, en el README del [backend](https://github.com/JustCarlos30/en-corto-backend).

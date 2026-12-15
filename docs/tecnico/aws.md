@@ -72,7 +72,7 @@ En GitHub crea los environments `release-images` y `release-runtime` (con protec
 | Environment | Variables |
 | --- | --- |
 | `release-images` | `AWS_ROLE_ARN` (`github_role_arns.images`), `AWS_REGION`, `IMAGE_REPOSITORIES` (salida `image_repositories` de foundation, en JSON) |
-| `release-runtime` | `AWS_ROLE_ARN` (`github_role_arns.runtime`), `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_PREFIX`, `RUNTIME_TFVARS_JSON` (el `terraform.tfvars` de runtime en JSON, sin `images`) |
+| `release-runtime` | `AWS_ROLE_ARN` (`github_role_arns.runtime`), `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_PREFIX`, y el **secreto** `RUNTIME_TFVARS_JSON` (el `terraform.tfvars` de runtime en JSON, sin `images`; es secreto porque lleva teléfonos, correos y huellas, y los logs de Actions son públicos) |
 | `infra-plan` (sin revisor ni restricción de rama: solo lectura) | `AWS_ROLE_ARN` (`github_role_arns.plan`), `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_PREFIX`, `STACK_NAME` |
 | `release-dashboard` (repo en-corto-dashboard; solo `main` y revisor) | `AWS_ROLE_ARN` (`github_role_arns.dashboard`), `AWS_REGION`, `DASHBOARD_BUCKET`, `DASHBOARD_DISTRIBUTION_ID` y `DASHBOARD_URL` (output `dashboard` de foundation), `VITE_API_MOCK=0` y `VITE_API_URL` vacío (mismo origen) |
 | `release-infra` (solo `main` y revisor) | `AWS_ROLE_ARN` (`github_role_arns.infra`), `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_PREFIX`, `STACK_NAME` |
