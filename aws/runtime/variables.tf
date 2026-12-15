@@ -231,6 +231,26 @@ variable "api_cors_origins" {
   }
 }
 
+variable "test_login_users" {
+  # Usuarios de prueba que entran con correo y contraseña además de Google
+  # (backend D22), con api_v1 = on y signup. Solo el hash scrypt (backend:
+  # `pnpm test-login:hash`), nunca la contraseña. Sensible para que el plan no
+  # imprima correos ni hashes en los logs públicos de Actions. Vacío: apagado.
+  description = "Hasta 5 usuarios de prueba { email, hash } para POST /v1/auth/password; hash scrypt$… generado localmente."
+  sensitive   = true
+  type = list(object({
+    email = string
+    hash  = string
+  }))
+  default = []
+  validation {
+    condition = length(var.test_login_users) <= 5 && length(distinct([for u in var.test_login_users : u.email])) == length(var.test_login_users) && alltrue([
+      for u in var.test_login_users : can(regex("^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$", u.email)) && startswith(u.hash, "scrypt$") && length(u.hash) <= 400
+    ])
+    error_message = "Usa hasta 5 usuarios con correos distintos en minúsculas y hash scrypt$…."
+  }
+}
+
 variable "kapso_template_otp" {
   description = "Plantilla de autenticación de WhatsApp aprobada por Meta para el código de la app. Vacía: POST /v1/auth/otp responde 503."
   type        = string

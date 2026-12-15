@@ -160,6 +160,16 @@ La API v1 (app móvil y dashboard; backend `docs/api/DECISIONS.md`) va detrás d
 
 **Apagar:** `api_v1 = "off"` y release. Los datos de v1 quedan en Mongo; los secretos se conservan.
 
+### Usuarios de prueba: entrar con correo (backend D22)
+
+Mientras el cliente OAuth de Google siga en modo de prueba, quien no esté en su lista de usuarios de prueba no puede entrar. Para darle acceso a alguien (por ejemplo, un jurado) sin agregarlo en Google, runtime acepta `test_login_users`: hasta 5 `{ "email", "hash" }`, que llegan solo al api como `TEST_LOGIN_USERS` (JSON). Requiere `api_v1 = "on"` y `signup = true`; vacío (omisión), `POST /v1/auth/password` responde 404 y `GET /v1/auth/methods` dice `"password": false`.
+
+1. En tu máquina, en en-corto-backend: `pnpm test-login:hash` (pide la contraseña dos veces sin mostrarla; también la lee de stdin) e imprime `scrypt$…`. La contraseña no pasa por el repo, el CI ni un chat; dásela a la persona por un canal privado.
+2. Agrega a `RUNTIME_TFVARS_JSON` `"test_login_users": [{ "email": "<correo en minúsculas>", "hash": "scrypt$…" }]` (la variable es sensible: el plan no la imprime) y dispara release con las imágenes actuales.
+3. Comprueba: `curl -s "$origin/v1/auth/methods"` → `{"google":true,"password":true}`.
+
+Rutas: `/v1/auth/methods` y `/v1/auth/password` entran por el comodín `/v1/*` del ALB y de CloudFront (sin caché); no hay reglas nuevas. Para retirarlo, vacía la lista y dispara release.
+
 ## Operar
 
 - **Atlas M0 solo acepta SCRAM-SHA-1.** La URI no fija `authMechanism`; el driver lo negocia. Forzar `SCRAM-SHA-256` da `AtlasError 8000 bad auth` aunque la contraseña sea correcta.

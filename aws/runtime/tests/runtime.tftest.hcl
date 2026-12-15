@@ -281,3 +281,67 @@ run "reject_too_many_proxy_hops" {
   variables { trust_proxy_hops = 6 }
   expect_failures = [var.trust_proxy_hops]
 }
+
+run "test_login_users_off_by_default" {
+  command = plan
+  variables { api_v1 = "on" }
+  assert {
+    condition     = !contains(keys(local.api_env), "TEST_LOGIN_USERS") && !contains(keys(local.worker_env), "TEST_LOGIN_USERS")
+    error_message = "Sin usuarios de prueba no se define TEST_LOGIN_USERS (entrar con correo apagado)."
+  }
+}
+
+run "test_login_users_api_only" {
+  command = plan
+  variables {
+    api_v1 = "on"
+    test_login_users = [
+      { email = "jurado@example.com", hash = "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" },
+    ]
+  }
+  assert {
+    condition     = nonsensitive(jsondecode(local.api_env.TEST_LOGIN_USERS)[0].email == "jurado@example.com" && startswith(jsondecode(local.api_env.TEST_LOGIN_USERS)[0].hash, "scrypt$"))
+    error_message = "La API recibe los usuarios de prueba como JSON [{ email, hash }]."
+  }
+  assert {
+    condition     = !contains(keys(local.worker_env), "TEST_LOGIN_USERS")
+    error_message = "El worker no lee TEST_LOGIN_USERS."
+  }
+}
+
+run "test_login_users_need_api_v1" {
+  command = plan
+  variables {
+    test_login_users = [
+      { email = "jurado@example.com", hash = "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" },
+    ]
+  }
+  assert {
+    condition     = !contains(keys(local.api_env), "TEST_LOGIN_USERS")
+    error_message = "Con api_v1 = off el backend no lee TEST_LOGIN_USERS: no se define."
+  }
+}
+
+run "reject_plaintext_test_login" {
+  command = plan
+  variables {
+    test_login_users = [{ email = "jurado@example.com", hash = "contraseña-en-claro" }]
+  }
+  expect_failures = [var.test_login_users]
+}
+
+run "reject_uppercase_test_login_email" {
+  command = plan
+  variables {
+    test_login_users = [{ email = "Jurado@example.com", hash = "scrypt$32768$8$1$AAAA$AAAA" }]
+  }
+  expect_failures = [var.test_login_users]
+}
+
+run "reject_too_many_test_login_users" {
+  command = plan
+  variables {
+    test_login_users = [for n in range(6) : { email = "jurado${n}@example.com", hash = "scrypt$32768$8$1$AAAA$AAAA" }]
+  }
+  expect_failures = [var.test_login_users]
+}
