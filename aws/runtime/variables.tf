@@ -44,6 +44,21 @@ variable "business_id" {
   }
 }
 
+variable "operator_emails" {
+  # Correos de Google (verificados) que entran como operadoras del consultorio
+  # fijo (backend D19). Sensible para que el plan no los imprima en los logs
+  # públicos de Actions. Vacío: solo entran las cuentas ya vinculadas y las altas.
+  sensitive = true
+  type      = list(string)
+  default   = []
+  validation {
+    condition = length(var.operator_emails) <= 16 && length(distinct(var.operator_emails)) == length(var.operator_emails) && alltrue([
+      for email in var.operator_emails : can(regex("^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$", email))
+    ])
+    error_message = "Usa hasta 16 correos distintos, en minúsculas."
+  }
+}
+
 variable "operator_phones" {
   # Teléfonos e IDs: sensible para que el plan no los imprima en los logs públicos de Actions.
   sensitive = true
