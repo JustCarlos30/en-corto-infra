@@ -393,3 +393,26 @@ run "reject_too_many_test_login_users" {
   }
   expect_failures = [var.test_login_users]
 }
+
+run "test_login_users_link_to" {
+  command = plan
+  variables {
+    api_v1 = "on"
+    test_login_users = [
+      { email = "jurado@example.com", hash = "scrypt$32768$8$1$AAAA$AAAA", link_to = "duena@example.com" },
+      { email = "otro@example.com", hash = "scrypt$32768$8$1$AAAA$AAAA" },
+    ]
+  }
+  assert {
+    condition     = nonsensitive(jsondecode(local.api_env.TEST_LOGIN_USERS)[0].linkTo == "duena@example.com" && !contains(keys(jsondecode(local.api_env.TEST_LOGIN_USERS)[0]), "link_to") && !contains(keys(jsondecode(local.api_env.TEST_LOGIN_USERS)[1]), "linkTo"))
+    error_message = "link_to llega como linkTo y solo en las entradas que lo tienen."
+  }
+}
+
+run "reject_bad_test_login_link_to" {
+  command = plan
+  variables {
+    test_login_users = [{ email = "jurado@example.com", hash = "scrypt$32768$8$1$AAAA$AAAA", link_to = "Duena@example.com" }]
+  }
+  expect_failures = [var.test_login_users]
+}

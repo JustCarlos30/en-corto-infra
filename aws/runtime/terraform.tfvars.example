@@ -13,3 +13,5 @@ kapso_phone_number_id = "123456789012345"
 # Usuarios de prueba con correo y contraseña (backend D23; requiere api_v1 y signup).
 # Solo el hash de `pnpm test-login:hash` en en-corto-backend, nunca la contraseña:
 # test_login_users = [{ email = "jurado@example.com", hash = "scrypt$32768$8$1$<sal>$<hash>" }]
+# link_to (opcional): entra a la cuenta existente de ese correo de Google (la demo completa):
+# test_login_users = [{ email = "jurado@example.com", hash = "scrypt$…", link_to = "duena@example.com" }]

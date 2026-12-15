@@ -168,6 +168,8 @@ Mientras el cliente OAuth de Google siga en modo de prueba, quien no esté en su
 2. Agrega a `RUNTIME_TFVARS_JSON` `"test_login_users": [{ "email": "<correo en minúsculas>", "hash": "scrypt$…" }]` (la variable es sensible: el plan no la imprime) y dispara release con las imágenes actuales.
 3. Comprueba: `curl -s "$origin/v1/auth/methods"` → `{"google":true,"password":true}`.
 
+**Entrar a la cuenta de la dueña (`link_to`).** Para que el jurado vea la demo completa y no una cuenta vacía, agrega `"link_to": "<correo de Google en minúsculas>"` a la entrada (llega al api como `linkTo`). Después de desplegar, la dueña de esa cuenta entra una vez con Google (eso deja la marca, solo un digest; si es una operadora fija de `operator_emails` no hace falta); hasta entonces el login del usuario de prueba responde 409 `linked_account_not_ready`. Ese usuario entra como ella, pero no puede cambiar la CLABE ni el titular, y su sesión aparece como «Usuario de prueba» en las sesiones de la dueña, que la puede cerrar. Quitar `link_to` (y que ella vuelva a entrar con Google) retira el enlace.
+
 Rutas: `/v1/auth/methods` y `/v1/auth/password` entran por el comodín `/v1/*` del ALB y de CloudFront (sin caché); no hay reglas nuevas. Para retirarlo, vacía la lista y dispara release.
 
 ## Operar

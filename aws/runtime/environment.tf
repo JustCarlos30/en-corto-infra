@@ -25,7 +25,7 @@ locals {
     APP_EVENTS_POLL_MS = tostring(var.app_events_poll_ms)
     }, length(var.api_cors_origins) == 0 ? {} : { API_CORS_ORIGINS = join(",", var.api_cors_origins) },
     # Entrar con correo, solo usuarios de prueba (backend D23). Solo el api la lee.
-  length(var.test_login_users) == 0 ? {} : { TEST_LOGIN_USERS = jsonencode(var.test_login_users) }) : {}
+  length(var.test_login_users) == 0 ? {} : { TEST_LOGIN_USERS = jsonencode([for u in var.test_login_users : merge({ email = u.email, hash = u.hash }, u.link_to == null ? {} : { linkTo = u.link_to })]) }) : {}
   v1_worker_env = local.api_v1 ? merge(local.v1_common_env, {
     APP_PUSH_POLL_MS = tostring(var.app_push_poll_ms)
   }, var.kapso_template_ya_cayo == "" ? {} : { KAPSO_TEMPLATE_YA_CAYO = var.kapso_template_ya_cayo }) : {}
