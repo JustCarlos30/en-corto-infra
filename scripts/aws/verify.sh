@@ -17,9 +17,12 @@ check() {
   echo "${path}: ${actual} OK"
 }
 check /health 200
-check /panel 200
+# API v1 viva: sin token responde 401, no 404.
+check /v1/me 401
+# Retirados: panel viejo, sesión web por cookie y entradas anteriores.
+check /panel 404
+check /auth/me 404
 check /acceso 404
 check /alta 404
-check /auth/me 401
 check /templates 404
-echo 'HTTP verificado. Falta comprobar Entrar/Ayuda/Uso/Salir en WhatsApp.'
+echo 'HTTP verificado. Falta comprobar la entrada con Google desde la app o la web.'
