@@ -181,11 +181,15 @@ variable "payments" {
     patient_flow         = optional(bool, false)
     appointment_template = optional(string, "")
     attendance_template  = optional(string, "")
-    media_hosts          = optional(list(string), ["lookaside.fbsbx.com"])
-    receiver_clabe       = optional(string, "")
-    receiver_bank_code   = optional(string, "")
-    receiver_bank_name   = optional(string, "")
-    bank_names           = optional(map(string), {})
+    # Backend D25: confirmación de una cita de HOY (nombre, negocio, hora) y
+    # recordatorio de una cita de hoy sin confirmar. Vacío = no configurada.
+    appointment_today_template = optional(string, "")
+    attendance_today_template  = optional(string, "")
+    media_hosts                = optional(list(string), ["lookaside.fbsbx.com"])
+    receiver_clabe             = optional(string, "")
+    receiver_bank_code         = optional(string, "")
+    receiver_bank_name         = optional(string, "")
+    bank_names                 = optional(map(string), {})
   })
   default = null
   validation {
@@ -194,7 +198,9 @@ variable "payments" {
       can(regex("^([0-9A-HJKMNP-TV-Z]{26})?$", var.payments.bank_account_id)) &&
       can(regex("^[a-z0-9_]*$", var.payments.reminder_template)) &&
       can(regex("^[a-z0-9_]*$", var.payments.appointment_template)) &&
-      can(regex("^[a-z0-9_]*$", var.payments.attendance_template))
+      can(regex("^[a-z0-9_]*$", var.payments.attendance_template)) &&
+      can(regex("^[a-z0-9_]*$", var.payments.appointment_today_template)) &&
+      can(regex("^[a-z0-9_]*$", var.payments.attendance_today_template))
     )
     error_message = "IDs PEY (26 caracteres) y plantilla son opcionales, pero deben tener formato válido."
   }

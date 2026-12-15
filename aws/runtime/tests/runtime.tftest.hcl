@@ -393,3 +393,22 @@ run "reject_too_many_test_login_users" {
   }
   expect_failures = [var.test_login_users]
 }
+
+run "invitation_templates_reach_api_and_worker" {
+  command = plan
+  variables {
+    payments = { appointment_today_template = "confirmacion_cita", attendance_today_template = "recordatorio_confirmacion" }
+  }
+  assert {
+    condition     = local.api_env.KAPSO_TEMPLATE_CITA_HOY == "confirmacion_cita" && local.worker_env.KAPSO_TEMPLATE_CITA_HOY == "confirmacion_cita" && local.worker_env.KAPSO_TEMPLATE_CITA_RECORDATORIO_HOY == "recordatorio_confirmacion" && !contains(keys(local.api_env), "KAPSO_TEMPLATE_CITA") && !contains(keys(local.api_env), "KAPSO_TEMPLATE_CITA_RECORDATORIO_HOY")
+    error_message = "La plantilla de hoy llega a api y worker con el mismo valor; el api no recibe nombres vacíos ni recordatorios."
+  }
+}
+
+run "reject_invalid_today_template" {
+  command = plan
+  variables {
+    payments = { appointment_today_template = "Confirmación Cita" }
+  }
+  expect_failures = [var.payments]
+}
