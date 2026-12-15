@@ -118,7 +118,7 @@ El workflow **release** corre solo al mergear a `main` (salvo cambios de solo do
 
 1. **`infra-check`** (solo lectura): planea foundation y site y publica en el resumen del run **qué recursos cambian**, sin valores (el repo y sus logs son públicos).
 2. **`infra`**: solo si hubo cambios; los aplica con el rol `github-infra`.
-3. **`images`** publica las imágenes; **`runtime`** aplica runtime y corre `verify.sh` (`/health`, `/panel`, `/acceso` y `/alta` → 404, `/auth/me`, `/templates`); **`site`** publica la landing.
+3. **`images`** publica las imágenes; **`runtime`** aplica runtime y corre `verify.sh` (`/health` → 200, `/v1/me` → 401 y las rutas retiradas `/panel`, `/auth/me`, `/acceso`, `/alta`, `/templates` → 404); **`site`** publica la landing.
 
 En cada PR que toca `infra/`, el job `plan` de *infrastructure* publica el mismo resumen. **Bootstrap y Atlas siguen manuales:** bootstrap crea los roles de CI (no puede aplicarse a sí mismo) y Atlas necesita llaves de organización y contraseñas que no viven en GitHub. Si un cambio agrega permisos en [`users.tf`](../../aws/atlas/users.tf), **aplica Atlas antes de mergear**: release no lo hace. Lo que dependa de esos permisos debe abrirse como opcional (el API y el worker lo apagan y avisan en el log) para que un orden equivocado no tumbe el servicio.
 
