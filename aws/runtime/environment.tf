@@ -24,7 +24,7 @@ locals {
   v1_api_env = local.api_v1 ? merge(local.v1_common_env, {
     APP_EVENTS_POLL_MS = tostring(var.app_events_poll_ms)
     }, length(var.api_cors_origins) == 0 ? {} : { API_CORS_ORIGINS = join(",", var.api_cors_origins) },
-    # Entrar con correo, solo usuarios de prueba (backend D22). Solo el api la lee.
+    # Entrar con correo, solo usuarios de prueba (backend D23). Solo el api la lee.
   length(var.test_login_users) == 0 ? {} : { TEST_LOGIN_USERS = jsonencode(var.test_login_users) }) : {}
   v1_worker_env = local.api_v1 ? merge(local.v1_common_env, {
     APP_PUSH_POLL_MS = tostring(var.app_push_poll_ms)
@@ -49,7 +49,11 @@ locals {
     AUTH_EXCHANGE_PER_PEER     = "10"
     AUTH_EXCHANGE_PER_BUSINESS = "60"
     TRUST_PROXY_HOPS           = tostring(local.trust_proxy_hops)
-  })
+    },
+    # CLABE reservada de la plataforma (backend D22): solo el api la lee.
+    var.platform_clabe_sha256 == "" ? {} : { PLATFORM_CLABE_SHA256 = var.platform_clabe_sha256 },
+    length(var.platform_clabe_owner_emails) == 0 ? {} : { PLATFORM_CLABE_OWNER_EMAILS = join(",", var.platform_clabe_owner_emails) },
+  )
   worker_env = merge(local.common_env, local.v1_worker_env, {
     TEMPLATE_POLL_MS  = "1000"
     BANK_REGISTRATION = var.bank_registration

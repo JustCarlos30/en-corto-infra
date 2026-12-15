@@ -147,7 +147,7 @@ La API v1 (app móvil y dashboard; backend `docs/api/DECISIONS.md`) va detrás d
    ```
    Si foundation aún no los creó, aplica foundation primero (paso 4) y vuelve aquí antes de runtime.
 4. **foundation, bootstrap y dashboard.** Mergea a `main` (release aplica foundation: secretos nuevos, `/v1/*` en el ALB, timeouts del SSE, bucket y rutas `/app/*`). Bootstrap a mano como administrador, con `"release-dashboard" = "repo:JustCarlos30@348852955/en-corto-dashboard@1496766649"` en `github_environment_subjects`. Crea el environment `release-dashboard` en en-corto-dashboard con las variables de la tabla de arriba y publica el build (`vite build --base=/app/`, `aws s3 sync dist/ s3://$DASHBOARD_BUCKET/app/ --delete`, invalidar `/app/*`).
-5. **runtime con `api_v1 = "on"`.** En `RUNTIME_TFVARS_JSON`: `"api_v1": "on"` y, cuando Meta apruebe la plantilla, `"kapso_template_otp": "<nombre>"`. Opcionales: `kapso_template_ya_cayo`, `expo_access_token`, `bank_registration` (`manual`/`pey`), `bank_routing`. `api_cors_origins` queda vacío: el dashboard es del mismo origen y la app móvil es nativa (no envía `Origin` ni sufre CORS). Dispara release con las imágenes actuales.
+5. **runtime con `api_v1 = "on"`.** En `RUNTIME_TFVARS_JSON`: `"api_v1": "on"` y, cuando Meta apruebe la plantilla, `"kapso_template_otp": "<nombre>"`. Opcionales: `kapso_template_ya_cayo`, `expo_access_token`, `bank_registration` (`manual`/`pey`), `bank_routing`. Con `bank_routing`, `platform_clabe_sha256` (SHA-256 en hex de la CLABE de la cuenta de pey de la plataforma; nunca la CLABE en claro: `printf %s <CLABE> | sha256sum`) y `platform_clabe_owner_emails` (hasta 4 correos de Google de sus dueños) reservan esa CLABE en el alta para esas cuentas (backend D22); solo las lee el api. `api_cors_origins` queda vacío: el dashboard es del mismo origen y la app móvil es nativa (no envía `Origin` ni sufre CORS). Dispara release con las imágenes actuales.
 6. **Smoke tests** (`origin=$(terraform -chdir=aws/runtime output -raw public_origin)`):
    ```sh
    curl -si "$origin/health"                       # 200
@@ -160,7 +160,7 @@ La API v1 (app móvil y dashboard; backend `docs/api/DECISIONS.md`) va detrás d
 
 **Apagar:** `api_v1 = "off"` y release. Los datos de v1 quedan en Mongo; los secretos se conservan.
 
-### Usuarios de prueba: entrar con correo (backend D22)
+### Usuarios de prueba: entrar con correo (backend D23)
 
 Mientras el cliente OAuth de Google siga en modo de prueba, quien no esté en su lista de usuarios de prueba no puede entrar. Para darle acceso a alguien (por ejemplo, un jurado) sin agregarlo en Google, runtime acepta `test_login_users`: hasta 5 `{ "email", "hash" }`, que llegan solo al api como `TEST_LOGIN_USERS` (JSON). Requiere `api_v1 = "on"` y `signup = true`; vacío (omisión), `POST /v1/auth/password` responde 404 y `GET /v1/auth/methods` dice `"password": false`.
 

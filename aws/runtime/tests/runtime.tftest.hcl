@@ -282,6 +282,54 @@ run "reject_too_many_proxy_hops" {
   expect_failures = [var.trust_proxy_hops]
 }
 
+run "platform_clabe_off_by_default" {
+  command = plan
+  assert {
+    condition     = !contains(keys(local.api_env), "PLATFORM_CLABE_SHA256") && !contains(keys(local.api_env), "PLATFORM_CLABE_OWNER_EMAILS")
+    error_message = "Sin CLABE reservada no se definen sus variables."
+  }
+}
+
+run "platform_clabe_only_api" {
+  command = plan
+  variables {
+    platform_clabe_sha256       = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    platform_clabe_owner_emails = ["duena@example.com", "otra@example.com"]
+  }
+  assert {
+    condition     = local.api_env.PLATFORM_CLABE_SHA256 == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" && local.api_env.PLATFORM_CLABE_OWNER_EMAILS == "duena@example.com,otra@example.com"
+    error_message = "El api recibe el hash y los correos de la CLABE reservada (backend D22)."
+  }
+  assert {
+    condition     = !contains(keys(local.worker_env), "PLATFORM_CLABE_SHA256") && !contains(keys(local.worker_env), "PLATFORM_CLABE_OWNER_EMAILS")
+    error_message = "El worker no lee la CLABE reservada."
+  }
+}
+
+run "reject_malformed_platform_clabe_sha256" {
+  command = plan
+  variables { platform_clabe_sha256 = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF" }
+  expect_failures = [var.platform_clabe_sha256]
+}
+
+run "reject_plain_clabe_as_sha256" {
+  command = plan
+  variables { platform_clabe_sha256 = "012180000000000772" }
+  expect_failures = [var.platform_clabe_sha256]
+}
+
+run "reject_bad_platform_clabe_owner_emails" {
+  command = plan
+  variables { platform_clabe_owner_emails = ["Duena@Example.com"] }
+  expect_failures = [var.platform_clabe_owner_emails]
+}
+
+run "reject_too_many_platform_clabe_owner_emails" {
+  command = plan
+  variables { platform_clabe_owner_emails = ["a@example.com", "b@example.com", "c@example.com", "d@example.com", "e@example.com"] }
+  expect_failures = [var.platform_clabe_owner_emails]
+}
+
 run "test_login_users_off_by_default" {
   command = plan
   variables { api_v1 = "on" }
