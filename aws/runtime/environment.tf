@@ -5,6 +5,12 @@ locals {
     var.payments.api_key_id == "" ? {} : { PEY_API_KEY_ID = var.payments.api_key_id },
     var.payments.bank_account_id == "" ? {} : { PEY_BANK_ACCOUNT_ID = var.payments.bank_account_id },
   )
+  # Plantillas de invitación (backend D25/D26): el worker las usa y el api solo
+  # mira si hay nombre para `clientChannel` de GET /v1/me. Mismo valor en los dos.
+  invitation_template_env = var.payments == null ? {} : merge(
+    var.payments.appointment_template == "" ? {} : { KAPSO_TEMPLATE_CITA = var.payments.appointment_template },
+    var.payments.appointment_today_template == "" ? {} : { KAPSO_TEMPLATE_CITA_HOY = var.payments.appointment_today_template },
+  )
   # Conexiones OAuth (ADR 0015). La llave pública no es secreta: solo permite cifrar.
   oauth_env = var.oauth == null ? {} : {
     OAUTH_GOOGLE_CLIENT_ID = var.oauth.client_id
@@ -43,7 +49,7 @@ locals {
     # Entrar con Google (backend D19): api y worker con el mismo valor.
     length(var.operator_emails) == 0 ? {} : { BUSINESS_OPERATOR_EMAILS = join(",", var.operator_emails) },
   )
-  api_env = merge(local.common_env, local.v1_api_env, {
+  api_env = merge(local.common_env, local.v1_api_env, local.invitation_template_env, {
     API_PORT                   = "3000"
     BUSINESS_CHAT_PHONE        = var.business_chat_phone
     AUTH_EXCHANGE_PER_PEER     = "10"
@@ -64,6 +70,8 @@ locals {
     PATIENT_FLOW                          = var.payments.patient_flow ? "on" : "off"
     KAPSO_TEMPLATE_CITA                   = var.payments.appointment_template
     KAPSO_TEMPLATE_CITA_RECORDATORIO      = var.payments.attendance_template
+    KAPSO_TEMPLATE_CITA_HOY               = var.payments.appointment_today_template
+    KAPSO_TEMPLATE_CITA_RECORDATORIO_HOY  = var.payments.attendance_today_template
     KAPSO_MEDIA_HOSTS                     = join(",", var.payments.media_hosts)
     PAYMENT_RECEIVER_CLABE                = var.payments.receiver_clabe
     PAYMENT_RECEIVER_BANK_CODE            = var.payments.receiver_bank_code
