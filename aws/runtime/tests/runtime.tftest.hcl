@@ -412,3 +412,48 @@ run "reject_invalid_today_template" {
   }
   expect_failures = [var.payments]
 }
+
+run "demo_budget_off_by_default" {
+  command = plan
+  assert {
+    condition     = !contains(keys(local.api_env), "DEMO_BUDGET_USD") && !contains(keys(local.worker_env), "DEMO_BUDGET_USD") && !contains(keys(local.worker_env), "DEMO_BUDGET_EXEMPT_OPERATORS")
+    error_message = "Sin demo_budget_usd el tope de la demo queda apagado: no se define nada."
+  }
+}
+
+run "demo_budget_on" {
+  command = plan
+  variables {
+    demo_budget_usd              = 4
+    demo_budget_exempt_operators = ["op-a", "op-b"]
+  }
+  assert {
+    condition     = local.api_env.DEMO_BUDGET_USD == "4" && local.worker_env.DEMO_BUDGET_USD == "4"
+    error_message = "El tope va igual al api y al worker."
+  }
+  assert {
+    condition     = local.api_env.DEMO_BUDGET_EXEMPT_OPERATORS == "op-a,op-b" && local.worker_env.DEMO_BUDGET_EXEMPT_OPERATORS == "op-a,op-b"
+    error_message = "Las exentas van separadas por coma a los dos."
+  }
+}
+
+run "demo_budget_decimal" {
+  command = plan
+  variables { demo_budget_usd = 3.5 }
+  assert {
+    condition     = local.worker_env.DEMO_BUDGET_USD == "3.5" && !contains(keys(local.worker_env), "DEMO_BUDGET_EXEMPT_OPERATORS")
+    error_message = "Acepta decimales y sin exentas no define la lista."
+  }
+}
+
+run "reject_negative_demo_budget" {
+  command = plan
+  variables { demo_budget_usd = -1 }
+  expect_failures = [var.demo_budget_usd]
+}
+
+run "reject_bad_demo_exempt_operator" {
+  command = plan
+  variables { demo_budget_exempt_operators = ["con espacio"] }
+  expect_failures = [var.demo_budget_exempt_operators]
+}

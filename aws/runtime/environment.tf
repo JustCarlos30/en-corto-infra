@@ -50,6 +50,12 @@ locals {
     }, var.template_test == null ? {} : { KAPSO_TEST_TO = var.template_test.recipient },
     # Entrar con Google (backend D19): api y worker con el mismo valor.
     length(var.operator_emails) == 0 ? {} : { BUSINESS_OPERATOR_EMAILS = join(",", var.operator_emails) },
+    # Tope de la demo (backend D36): el worker mide y topa; el api solo llena
+    # Me.demo. Mismo valor en los dos; con 0 no se define (apagado).
+    var.demo_budget_usd == 0 ? {} : merge(
+      { DEMO_BUDGET_USD = tostring(var.demo_budget_usd) },
+      length(var.demo_budget_exempt_operators) == 0 ? {} : { DEMO_BUDGET_EXEMPT_OPERATORS = join(",", var.demo_budget_exempt_operators) },
+    ),
   )
   api_env = merge(local.common_env, local.v1_api_env, local.invitation_template_env, {
     API_PORT                   = "3000"
