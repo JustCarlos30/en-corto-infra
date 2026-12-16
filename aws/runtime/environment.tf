@@ -45,6 +45,8 @@ locals {
     KAPSO_PHONE_NUMBER_ID    = var.kapso_phone_number_id
     BUSINESS_SIGNUP          = var.signup ? "on" : "off"
     API_V1                   = var.api_v1
+    # El api lo lee para Me.canCharge; el worker, para decidir a qué cuenta cobra.
+    BANK_ROUTING = var.bank_routing
     }, var.template_test == null ? {} : { KAPSO_TEST_TO = var.template_test.recipient },
     # Entrar con Google (backend D19): api y worker con el mismo valor.
     length(var.operator_emails) == 0 ? {} : { BUSINESS_OPERATOR_EMAILS = join(",", var.operator_emails) },
@@ -63,7 +65,6 @@ locals {
   worker_env = merge(local.common_env, local.v1_worker_env, {
     TEMPLATE_POLL_MS  = "1000"
     BANK_REGISTRATION = var.bank_registration
-    BANK_ROUTING      = var.bank_routing
     }, var.payments == null ? {} : {
     KAPSO_TEMPLATE_RECORDATORIO           = var.payments.reminder_template
     KAPSO_TEMPLATE_LANGUAGE               = var.payments.template_language

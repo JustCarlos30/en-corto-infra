@@ -188,7 +188,7 @@ run "api_v1_off_by_default" {
     error_message = "Apagada, no se definen variables que el backend no lee."
   }
   assert {
-    condition     = local.worker_env.BANK_REGISTRATION == "off" && local.worker_env.BANK_ROUTING == "off"
+    condition     = local.worker_env.BANK_REGISTRATION == "off" && local.worker_env.BANK_ROUTING == "off" && local.api_env.BANK_ROUTING == "off"
     error_message = "El registro y el ruteo de CLABE quedan apagados por omisión."
   }
   assert {
