@@ -337,12 +337,12 @@ variable "bank_registration" {
 }
 
 variable "bank_routing" {
-  description = "on cobra a la CLABE propia ya activa del consultorio; requiere bank_registration distinto de off."
+  description = "off: todo a la cuenta de la plataforma. on: a la CLABE propia ya activa, si no a la plataforma. required: solo a la CLABE propia activa (sin ella el paciente solo confirma asistencia). on y required requieren bank_registration distinto de off."
   type        = string
   default     = "off"
   validation {
-    condition     = contains(["off", "on"], var.bank_routing) && (var.bank_routing == "off" || var.bank_registration != "off")
-    error_message = "Usa on u off; on requiere bank_registration manual o pey."
+    condition     = contains(["off", "on", "required"], var.bank_routing) && (var.bank_routing == "off" || var.bank_registration != "off")
+    error_message = "Usa off, on o required; on y required requieren bank_registration manual o pey."
   }
 }
 
