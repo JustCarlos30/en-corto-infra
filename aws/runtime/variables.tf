@@ -355,3 +355,23 @@ variable "trust_proxy_hops" {
     error_message = "Entero entre 0 y 5, o null."
   }
 }
+
+variable "demo_budget_usd" {
+  description = "Tope de gasto de la demo por cuenta (backend D36): total de por vida en USD, p. ej. 4. 0 = apagado (no se define DEMO_BUDGET_USD). La dueña de la CLABE de la plataforma nunca se topa."
+  type        = number
+  default     = 0
+  validation {
+    condition     = var.demo_budget_usd == 0 || (var.demo_budget_usd >= 0.01 && var.demo_budget_usd <= 10000 && var.demo_budget_usd * 100 == floor(var.demo_budget_usd * 100))
+    error_message = "0 (apagado) o entre 0.01 y 10000 USD, con a lo más 2 decimales."
+  }
+}
+
+variable "demo_budget_exempt_operators" {
+  description = "operatorIds sin tope de demo (backend D36), además de la dueña de la CLABE de la plataforma. Solo con demo_budget_usd > 0."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = length(var.demo_budget_exempt_operators) <= 50 && alltrue([for id in var.demo_budget_exempt_operators : can(regex("^[A-Za-z0-9_:.-]{1,200}$", id))])
+    error_message = "Hasta 50 operatorIds (letras, dígitos, _ : . -)."
+  }
+}
